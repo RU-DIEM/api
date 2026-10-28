@@ -8,17 +8,16 @@ from api_auth.controllers.group import (
     GroupListAllController,
     GroupListController,
 )
-from api_auth.controllers.login import MobileLoginController, WebLoginController
-from api_auth.controllers.logout import MobileLogoutController, WebLogoutController
+from api_auth.controllers.login import WebLoginController
+from api_auth.controllers.logout import WebLogoutController
 from api_auth.controllers.permission import (
     PermissionDetailController,
     PermissionListAllController,
     PermissionListController,
 )
 from api_auth.controllers.profile import ProfileController
-from api_auth.controllers.refresh import MobileRefreshController, WebRefreshController
+from api_auth.controllers.refresh import WebRefreshController
 from api_auth.controllers.twofactor import (
-    MobileTwoFactorController,
     TwoFactorConfirmController,
     TwoFactorController,
     TwoFactorDisableController,
@@ -35,7 +34,7 @@ from api_auth.controllers.user import (
     ApiUserPermissionsController,
     ApiUserPermissionsLinkController,
 )
-from api_auth.controllers.verify import MobileVerifyController, WebVerifyController
+from api_auth.controllers.verify import WebVerifyController
 from api_core.controllers.routers import (
     route_controllers,
     route_inferred_controller,
@@ -60,11 +59,6 @@ router: Final[Router] = Router(
             GroupDetailController,
             GroupListController,
             GroupListAllController,
-            MobileLoginController,
-            MobileLogoutController,
-            MobileRefreshController,
-            MobileTwoFactorController,
-            MobileVerifyController,
             PermissionDetailController,
             PermissionListController,
             PermissionListAllController,
