@@ -6,7 +6,6 @@ from django.db.transaction import atomic
 
 from rudi_analitica.enums import IndicadorUnidadTypes
 from rudi_analitica.models import IndicadorPeriodo
-from rudi_constancias.models import Constancia
 from rudi_participacion.models import Inscripcion, Participacion
 from rudi_puntos.enums import MovimientoOrigenTypes
 from rudi_puntos.models import MovimientoPunto
@@ -69,15 +68,6 @@ def cerrar_periodo(*, anio: int, cerrado_por: ApiUser | None) -> list[IndicadorP
             "metodo": "Inscripciones a actividades del año, en cualquier estado.",
             "unidad": IndicadorUnidadTypes.REGISTROS,
             "valor": Inscripcion.objects.filter(actividad__anio=anio).count(),
-        },
-        {
-            "indicador": "constancias",
-            "metodo": "Constancias emitidas en el año y no anuladas.",
-            "unidad": IndicadorUnidadTypes.REGISTROS,
-            "valor": Constancia.objects.filter(
-                anulada_at__isnull=True,
-                emitida_at__year=anio,
-            ).count(),
         },
         {
             "indicador": "puntos_otorgados",
