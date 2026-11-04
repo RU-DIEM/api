@@ -230,6 +230,6 @@ def mundo(db: None) -> Mundo:
         rol=RolParticipacion.objects.get_or_create(
             codigo="participante",
             defaults={"etiqueta": "Rol"},
-        ),
+        )[0],
         tipo=TipoActividad.objects.create(codigo="hackathon", etiqueta="Hackathon"),
     )
