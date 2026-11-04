@@ -10,7 +10,6 @@ from .base import (
 from .identificador import TipoIdentificador
 from .motivo import Motivo
 from .parametro import Parametro
-from .plantilla import PlantillaMensaje
 from .ubicaciones import Departamento, Municipio
 
 if TYPE_CHECKING:
@@ -24,7 +23,6 @@ __all__: Sequence[str] = (
     "Motivo",
     "Municipio",
     "Parametro",
-    "PlantillaMensaje",
     "RolParticipacion",
     "TipoActividad",
     "TipoIdentificador",

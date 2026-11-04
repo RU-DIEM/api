@@ -53,7 +53,7 @@ def email_of(persona: RudiUser) -> str:
 
 def issue(
     dmr_client: DMRClient,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
     name: str,
     email: str,
 ) -> str:
@@ -61,7 +61,7 @@ def issue(
 
     assert response.status_code == HTTPStatus.ACCEPTED
 
-    return sent_plantillas[-1]["context"]["token"]
+    return sent_mails[-1]["context"]["token"]
 
 
 ########################################################################################
@@ -72,16 +72,16 @@ def test_email_flow_lives_under_auth_email() -> None:
     assert route("auth-email-resend") == "/auth/email/resend/"
 
 
-def test_resend_mails_rudis_template_for_a_pending_persona(
+def test_resend_mails_the_verification_for_a_pending_persona(
     dmr_client: DMRClient,
     persona: RudiUser,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
-    issue(dmr_client, sent_plantillas, "auth-email-resend", email_of(persona))
+    issue(dmr_client, sent_mails, "auth-email-resend", email_of(persona))
 
-    assert len(sent_plantillas) == 1
-    assert sent_plantillas[0]["codigo"] == "verificacion_email"
-    assert "/verificar?token=" in sent_plantillas[0]["context"]["enlace"]
+    assert len(sent_mails) == 1
+    assert sent_mails[0]["purpose"] == VerificationPurposes.EMAIL
+    assert "/verify-email?token=" in sent_mails[0]["context"]["link"]
 
     code: VerificationCode = VerificationCode.objects.get(api_user=persona.user)
 
@@ -92,9 +92,9 @@ def test_confirm_verifies_the_account_and_activates_the_persona(
     dmr_client: DMRClient,
     estado_activo: EstadoRudiUser,
     persona: RudiUser,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
-    token = issue(dmr_client, sent_plantillas, "auth-email-resend", email_of(persona))
+    token = issue(dmr_client, sent_mails, "auth-email-resend", email_of(persona))
 
     response: PatchedHttpResponse = dmr_client.post(
         route("auth-email-confirm"),
@@ -116,13 +116,11 @@ def test_confirm_leaves_a_persona_outside_its_initial_state_alone(
     estado_inicial: EstadoRudiUser,
     estado_activo: EstadoRudiUser,
     estado_suspendido: EstadoRudiUser,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
     suspendida: RudiUser = make_persona("suspendida", estado_suspendido)
 
-    token = issue(
-        dmr_client, sent_plantillas, "auth-email-resend", email_of(suspendida)
-    )
+    token = issue(dmr_client, sent_mails, "auth-email-resend", email_of(suspendida))
 
     response: PatchedHttpResponse = dmr_client.post(
         route("auth-email-confirm"),
@@ -140,9 +138,9 @@ def test_confirm_leaves_a_persona_outside_its_initial_state_alone(
 def test_resend_ignores_a_verified_persona(
     dmr_client: DMRClient,
     persona: RudiUser,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
-    token = issue(dmr_client, sent_plantillas, "auth-email-resend", email_of(persona))
+    token = issue(dmr_client, sent_mails, "auth-email-resend", email_of(persona))
 
     dmr_client.post(route("auth-email-confirm"), data={"token": token})
 
@@ -152,19 +150,18 @@ def test_resend_ignores_a_verified_persona(
     )
 
     assert response.status_code == HTTPStatus.ACCEPTED
-    assert len(sent_plantillas) == 1
+    assert len(sent_mails) == 1
 
 
 def test_password_reset_keeps_the_code_when_the_password_is_rejected(
     dmr_client: DMRClient,
     persona: RudiUser,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
-    token = issue(
-        dmr_client, sent_plantillas, "auth-register-recover", email_of(persona)
-    )
+    token = issue(dmr_client, sent_mails, "auth-register-recover", email_of(persona))
 
-    assert sent_plantillas[-1]["codigo"] == "recuperacion_password"
+    assert sent_mails[-1]["purpose"] == VerificationPurposes.PASSWORD_RESET
+    assert "/recuperar?token=" in sent_mails[-1]["context"]["link"]
 
     weak: PatchedHttpResponse = dmr_client.post(
         route("auth-register-recover-confirm"),
@@ -191,14 +188,14 @@ def test_accepting_an_invitation_verifies_and_activates(
     dmr_client: DMRClient,
     estado_activo: EstadoRudiUser,
     persona: RudiUser,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
     token: str = async_to_sync(issue_codigo)(
         proposito=VerificationPurposes.INVITATION,
         user=persona.user,
     )
 
-    assert sent_plantillas[-1]["codigo"] == "invitacion_administrativa"
+    assert sent_mails[-1]["purpose"] == VerificationPurposes.INVITATION
 
     response: PatchedHttpResponse = dmr_client.post(
         route("auth-register-invite-accept"),
@@ -213,3 +210,58 @@ def test_accepting_an_invitation_verifies_and_activates(
     assert persona.estado_id == estado_activo.pk  # ty: ignore[unresolved-attribute]
     assert cuenta.email_verified_at is not None
     assert cuenta.check_password(NEW_PASSWORD)
+
+
+########################################################################################
+
+# the real senders: delivery waits for the commit, then lands in the outbox
+
+
+def test_verification_is_mailed_through_api_auth_after_commit(
+    dmr_client: DMRClient,
+    persona: RudiUser,
+    mailoutbox: list,
+    django_capture_on_commit_callbacks,  # ruff: ignore[missing-type-function-argument]
+) -> None:
+    with django_capture_on_commit_callbacks(execute=True):
+        response: PatchedHttpResponse = dmr_client.post(
+            route("auth-email-resend"),
+            data={"email": email_of(persona)},
+        )
+
+    assert response.status_code == HTTPStatus.ACCEPTED
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].to == [email_of(persona)]
+    assert "/verify-email?token=" in mailoutbox[0].body
+
+
+def test_password_reset_is_mailed_with_rudis_template_after_commit(
+    dmr_client: DMRClient,
+    persona: RudiUser,
+    mailoutbox: list,
+    django_capture_on_commit_callbacks,  # ruff: ignore[missing-type-function-argument]
+) -> None:
+    with django_capture_on_commit_callbacks(execute=True):
+        dmr_client.post(
+            route("auth-register-recover"), data={"email": email_of(persona)}
+        )
+
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].subject == "Recuperá tu contraseña de RUDI"
+    assert "/recuperar?token=" in mailoutbox[0].body
+
+
+def test_invitation_is_mailed_with_rudis_template_after_commit(
+    persona: RudiUser,
+    mailoutbox: list,
+    django_capture_on_commit_callbacks,  # ruff: ignore[missing-type-function-argument]
+) -> None:
+    with django_capture_on_commit_callbacks(execute=True):
+        async_to_sync(issue_codigo)(
+            proposito=VerificationPurposes.INVITATION,
+            user=persona.user,
+        )
+
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].subject == "Te invitaron a RUDI"
+    assert "/invitacion?token=" in mailoutbox[0].body

@@ -1,31 +1,34 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
 # conftest fixtures only reach the tests below them, so rudi's suite pulls in
 # the template's (database settings, autouse setup, accounts) explicitly
 from api_tests.conftest import *  # ruff: ignore[undefined-local-with-import-star]
-from rudi_auth.models import PoliticaPrivacidad
-from rudi_estados.enums import InputSourceTypes
-from rudi_estados.models import EstadoConsentimiento, EstadoRudiUser
+from rudi_estados.models import EstadoRudiUser
 
 ########################################################################################
 
 
 @pytest.fixture
-def sent_plantillas(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
-    # capture rudi's verification mail instead of sending it
+def sent_mails(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    # capture both senders: `api_auth`'s (email verification) and rudi's own
     captured: list[dict] = []
 
-    async def fake_send_plantilla(*, codigo: str, context: dict, to: str) -> None:  # ruff: ignore[unused-async]
-        captured.append({"codigo": codigo, "context": context, "to": to})
+    async def fake_send_template(*, purpose: str, context: dict, to: str) -> None:  # ruff: ignore[unused-async]
+        captured.append({"context": context, "purpose": purpose, "to": to})
 
     async def fake_read_duracion(codigo: str) -> timedelta:  # ruff: ignore[unused-async]
         return timedelta(hours=2)
 
     monkeypatch.setattr(
-        "rudi_auth.services.verificacion.send_plantilla",
-        fake_send_plantilla,
+        "api_auth.services.verification.send_template",
+        fake_send_template,
+    )
+
+    monkeypatch.setattr(
+        "rudi_auth.services.verificacion.send_template",
+        fake_send_template,
     )
 
     monkeypatch.setattr(
@@ -52,23 +55,3 @@ def estado_activo(db: None) -> EstadoRudiUser:
 @pytest.fixture
 def estado_suspendido(db: None) -> EstadoRudiUser:
     return EstadoRudiUser.objects.get(codigo="suspendida")
-
-
-@pytest.fixture
-def consentimiento_inicial(db: None) -> EstadoConsentimiento:
-    return EstadoConsentimiento.objects.get(source=InputSourceTypes.SELF)
-
-
-@pytest.fixture
-def politica_vigente(db: None) -> PoliticaPrivacidad:
-    # the structural seeders already publish one after `migrate`
-    vigente: PoliticaPrivacidad | None = PoliticaPrivacidad.objects.filter(
-        vigente_hasta__isnull=True,
-    ).first()
-
-    return vigente or PoliticaPrivacidad.objects.create(
-        texto="Texto de prueba.",
-        titulo="Política de prueba",
-        version="prueba",
-        vigente_desde=date(2026, 1, 1),
-    )

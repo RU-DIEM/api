@@ -7,7 +7,6 @@ from .identificador import TipoIdentificadorFilterSet
 from .mentor import TipoMentorFilterSet
 from .motivo import MotivoFilterSet
 from .parametro import ParametroFilterSet
-from .plantilla import PlantillaMensajeFilterSet
 from .reconocimiento import TipoReconocimientoFilterSet
 from .rol import RolParticipacionFilterSet
 from .ubicaciones import DepartamentoFilterSet, MunicipioFilterSet
@@ -23,7 +22,6 @@ __all__: Sequence[str] = (
     "MotivoFilterSet",
     "MunicipioFilterSet",
     "ParametroFilterSet",
-    "PlantillaMensajeFilterSet",
     "RolParticipacionFilterSet",
     "RudiCatalogoFilterSet",
     "TipoActividadFilterSet",

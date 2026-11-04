@@ -29,11 +29,6 @@ from .parametro import (
     ParametroDetailController,
     ParametroListAllController,
 )
-from .plantilla import (
-    PlantillaMensajeDetailController,
-    PlantillaMensajeListAllController,
-    PlantillaMensajeListController,
-)
 from .reconocimiento import (
     TipoReconocimientoDetailController,
     TipoReconocimientoListAllController,
@@ -65,9 +60,6 @@ __all__: Sequence[str] = (
     "MunicipioListAllController",
     "ParametroDetailController",
     "ParametroListAllController",
-    "PlantillaMensajeDetailController",
-    "PlantillaMensajeListAllController",
-    "PlantillaMensajeListController",
     "RolParticipacionDetailController",
     "RolParticipacionListAllController",
     "RolParticipacionListController",

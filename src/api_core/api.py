@@ -9,7 +9,6 @@ import rudi_analitica.api
 import rudi_auth.api
 import rudi_catalogos.api
 import rudi_estados.api
-import rudi_notificaciones.api
 import rudi_participacion.api
 import rudi_portafolio.api
 import rudi_profiles.api
@@ -35,7 +34,6 @@ router.include(rudi_actividades.api.router)
 router.include(rudi_participacion.api.router)
 router.include(rudi_puntos.api.router)
 router.include(rudi_portafolio.api.router)
-router.include(rudi_notificaciones.api.router)
 router.include(rudi_analitica.api.router)
 
 schema: Final[OpenAPI] = build_schema(

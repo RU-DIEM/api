@@ -3,13 +3,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from api_auth.enums import ApiUserTypes
+from api_auth.enums import ApiUserTypes, VerificationPurposes
 from api_auth.models import ApiUser
 from api_tests.conftest import PASSWORD
 from api_tests.helpers import PatchedHttpResponse, assert_field_error, route
-from rudi_auth.models import ConsentimientoDatos, RudiUser
-from rudi_estados.enums import InputSourceTypes
-from rudi_estados.models import EstadoConsentimiento
+from rudi_auth.models import RudiUser
 
 if TYPE_CHECKING:
     from dmr.test import DMRClient
@@ -27,9 +25,7 @@ pytestmark = [
         "seeded_groups",
         "estado_inicial",
         "estado_activo",
-        "consentimiento_inicial",
-        "politica_vigente",
-        "sent_plantillas",
+        "sent_mails",
     ),
 ]
 
@@ -41,7 +37,6 @@ TELEFONO_E164: str = "+50581234567"
 
 def registration_body(**overrides: str | bool) -> dict:
     return {
-        "acepta_politica": True,
         "email": "registrado@pruebas.example.com",
         "first_name": "Nuevo",
         "last_name": "Usuario",
@@ -86,8 +81,6 @@ def test_register_is_public_and_creates_the_persona(
     assert [group.name for group in persona.user.groups.all()] == [  # ty: ignore[unresolved-attribute]
         ApiUserTypes.CLIENT.value,
     ]
-
-    assert ConsentimientoDatos.objects.filter(user=persona).exists()
 
 
 def test_register_hashes_the_password(
@@ -204,15 +197,6 @@ def test_register_rejects_invalid_email(
     assert assert_field_error(response, "body.email")
 
 
-def test_register_requires_accepting_the_policy(
-    dmr_client: DMRClient,
-) -> None:
-    response: PatchedHttpResponse = register(dmr_client, acepta_politica=False)
-
-    assert response.status_code == HTTPStatus.BAD_REQUEST
-    assert assert_field_error(response, "body.acepta_politica")
-
-
 def test_register_normalizes_the_username(
     dmr_client: DMRClient,
 ) -> None:
@@ -223,13 +207,14 @@ def test_register_normalizes_the_username(
 
 def test_registration_waits_for_the_confirmed_address(
     dmr_client: DMRClient,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
     credentials: dict[str, str] = {"username": "registrado", "password": PASSWORD}
 
     assert register(dmr_client).status_code == HTTPStatus.CREATED
-    assert len(sent_plantillas) == 1
-    assert sent_plantillas[0]["codigo"] == "verificacion_email"
+    assert len(sent_mails) == 1
+    assert sent_mails[0]["purpose"] == VerificationPurposes.EMAIL
+    assert "/verify-email?token=" in sent_mails[0]["context"]["link"]
 
     before: PatchedHttpResponse = dmr_client.post(
         route("auth-mobile-login"),
@@ -240,7 +225,7 @@ def test_registration_waits_for_the_confirmed_address(
 
     confirm: PatchedHttpResponse = dmr_client.post(
         route("auth-email-confirm"),
-        data={"token": sent_plantillas[0]["context"]["token"]},
+        data={"token": sent_mails[0]["context"]["token"]},
     )
 
     assert confirm.status_code == HTTPStatus.NO_CONTENT
@@ -256,15 +241,9 @@ def test_registration_waits_for_the_confirmed_address(
 ########################################################################################
 
 
-@pytest.fixture
-def consentimiento_inicial_sistema(db: None) -> EstadoConsentimiento:
-    return EstadoConsentimiento.objects.get(source=InputSourceTypes.MODERN)
-
-
 def test_invite_creates_a_client_without_a_password(
     admin_client: DMRClient,
-    consentimiento_inicial_sistema: EstadoConsentimiento,
-    sent_plantillas: list[dict],
+    sent_mails: list[dict],
 ) -> None:
     response: PatchedHttpResponse = admin_client.post(
         route("auth-register-invite"),
@@ -286,7 +265,8 @@ def test_invite_creates_a_client_without_a_password(
         ApiUserTypes.CLIENT.value,
     ]
 
-    assert sent_plantillas[-1]["codigo"] == "invitacion_administrativa"
+    assert sent_mails[-1]["purpose"] == VerificationPurposes.INVITATION
+    assert "/invitacion?token=" in sent_mails[-1]["context"]["link"]
 
 
 def test_invite_takes_no_password(admin_client: DMRClient) -> None:

@@ -10,7 +10,7 @@ from api_auth.services.verification import TOKEN_BYTES, persist_code, reject_cod
 from api_core.config import CONFIG
 from rudi_catalogos.services.parametro import read_duracion
 
-from .mail import send_plantilla
+from .mail import send_template
 
 if TYPE_CHECKING:
     from datetime import timedelta
@@ -19,23 +19,15 @@ if TYPE_CHECKING:
 
 ########################################################################################
 
-# the codes themselves are the template's `VerificationCode`s; rudi only
-# decides how long they live, which message carries them, and where they lead
+# the codes themselves are the template's `VerificationCode`s; for the flows
+# `api_auth` does not cover, rudi decides how long they live and where they lead
 
 VIGENCIA_PARAMETRO: Final[dict[VerificationPurposes, str]] = {
-    VerificationPurposes.EMAIL: "vigencia.verificacion",
     VerificationPurposes.INVITATION: "vigencia.invitacion",
     VerificationPurposes.PASSWORD_RESET: "vigencia.recuperacion",
 }
 
-PLANTILLA_CODIGO: Final[dict[VerificationPurposes, str]] = {
-    VerificationPurposes.EMAIL: "verificacion_email",
-    VerificationPurposes.INVITATION: "invitacion_administrativa",
-    VerificationPurposes.PASSWORD_RESET: "recuperacion_password",
-}
-
 FRONTEND_RUTA: Final[dict[VerificationPurposes, str]] = {
-    VerificationPurposes.EMAIL: "verificar",
     VerificationPurposes.INVITATION: "invitacion",
     VerificationPurposes.PASSWORD_RESET: "recuperar",
 }
@@ -68,13 +60,13 @@ async def issue_codigo(user: ApiUser, proposito: VerificationPurposes) -> str:
         user=user,
     )
 
-    await send_plantilla(
-        codigo=PLANTILLA_CODIGO[proposito],
+    await send_template(
         context={
-            "enlace": build_enlace(proposito=proposito, token=token),
+            "hours": int(vigencia.total_seconds() // 3600),
+            "link": build_enlace(proposito=proposito, token=token),
             "token": token,
-            "vigencia_horas": int(vigencia.total_seconds() // 3600),
         },
+        purpose=proposito,
         to=user.email,  # ty: ignore[invalid-argument-type]
     )
 

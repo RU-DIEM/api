@@ -20,7 +20,6 @@ class MotivoAmbitoTypes(TextChoices):
     CANCEL_INSCRIPCION = "cancelacion_inscripcion"
     REJECT_MENTORIA = "rechazo_mentoria"
     REJECT_IMPORT = "rechazo_importacion"
-    REVOKE_CONSENTIMIENTO = "revocar_consentimiento"
 
 
 class MotivoVisibilidadTypes(TextChoices):

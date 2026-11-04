@@ -1,76 +1,90 @@
+from string import Template
 from typing import TYPE_CHECKING
 
 from asgiref.sync import sync_to_async
+from django.core.mail import send_mail
+from django.db.transaction import on_commit
 
-from api_exceptions.errors import BadRequestError, NotFoundError
-from rudi_catalogos.models import PlantillaMensaje
-from rudi_notificaciones.services import encolar
+from api_auth.enums import VerificationPurposes
+from api_auth.services.mail import MailTemplate
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping
+    from typing import Final
+
+########################################################################################
+
+# `api_auth` only carries the email verification message;
+# rudi's own flows bring theirs, sent the same way
+MAIL_TEMPLATES: Final[dict[VerificationPurposes, MailTemplate]] = {
+    VerificationPurposes.INVITATION: MailTemplate(
+        body=Template(
+            """
+Hola:
+
+La administración de RUDI creó una cuenta a tu nombre.
+Abrí este enlace para elegir tu contraseña y activarla:
+
+${link}
+
+Si tu cliente no admite enlaces, ingresá este código: ${token}
+
+El enlace vence en ${hours} horas.
+""".strip()
+        ),
+        subject=Template("Te invitaron a RUDI"),
+    ),
+    VerificationPurposes.PASSWORD_RESET: MailTemplate(
+        body=Template(
+            """
+Hola:
+
+Recibimos una solicitud para restablecer tu contraseña.
+Abrí este enlace para elegir una nueva:
+
+${link}
+
+Si tu cliente no admite enlaces, ingresá este código: ${token}
+
+El enlace vence en ${hours} horas.
+Si no pediste este cambio, ignorá este mensaje.
+""".strip()
+        ),
+        subject=Template("Recuperá tu contraseña de RUDI"),
+    ),
+}
 
 ########################################################################################
 
 
-def render_plantilla(plantilla: PlantillaMensaje, context: dict) -> tuple[str, str]:
-    missing: Sequence[str] = tuple(
-        sorted(name for name in plantilla.variables if name not in context)  # ty: ignore[not-iterable]
+def render_template(
+    purpose: VerificationPurposes,
+    context: Mapping[str, object],
+) -> tuple[str, str]:
+    template: MailTemplate = MAIL_TEMPLATES[purpose]
+
+    return (
+        template.subject.substitute(context),
+        template.body.substitute(context),
     )
 
-    if missing:
-        raise BadRequestError(
-            detail=(
-                f"La plantilla '{plantilla.codigo}' exige variables "
-                f"que no fueron provistas: {', '.join(missing)}."
-            ),
-        )
-
-    asunto: str = plantilla.asunto  # ty: ignore[invalid-assignment]
-    cuerpo: str = plantilla.cuerpo  # ty: ignore[invalid-assignment]
-
-    for name in plantilla.variables:  # ty: ignore[not-iterable]
-        marca: str = "{" + name + "}"
-        valor: str = str(context[name])
-
-        asunto = asunto.replace(marca, valor)
-        cuerpo = cuerpo.replace(marca, valor)
-
-    return asunto, cuerpo
-
 
 ########################################################################################
 
 
-async def load_plantilla(codigo: str) -> PlantillaMensaje:
-    plantilla: PlantillaMensaje | None = await PlantillaMensaje.objects.filter(
-        codigo=codigo,
-        is_active=True,
-    ).afirst()
+async def send_template(
+    purpose: VerificationPurposes,
+    context: Mapping[str, object],
+    to: str,
+) -> None:
+    subject, body = render_template(purpose, context)
 
-    if plantilla is None:
-        raise NotFoundError(field_errors={"codigo": codigo})
-
-    return plantilla
-
-
-########################################################################################
-
-
-async def send_plantilla(codigo: str, context: dict, to: str) -> None:
-    """
-    Render a template and queue the message (rudi_notificaciones).
-
-    It is sent once the caller's transaction commits, and retried by
-    `enviar_pendientes` if the provider fails.
-    """
-
-    plantilla: PlantillaMensaje = await load_plantilla(codigo)
-
-    asunto, cuerpo = render_plantilla(plantilla, context)
-
-    await sync_to_async(func=encolar)(
-        asunto=asunto,
-        cuerpo=cuerpo,
-        destinatario=to,
-        plantilla=plantilla,
+    # deferred like `api_auth`'s: a rolled back transaction never sends
+    await sync_to_async(func=on_commit)(
+        lambda: send_mail(
+            from_email=None,
+            message=body,
+            recipient_list=[to],
+            subject=subject,
+        ),
     )
