@@ -718,6 +718,44 @@ icon: lucide/folder-lock
 
 ---
 
+### CU-A-23
+
+> **Decidir el avance de fase de un equipo**
+
+- **Actor:** [Administrador DIEM][act-admin]
+- **Precondición:** El equipo cursa una fase abierta de una actividad publicada o en curso
+- **Requerimientos:**
+  > - [`RF-A-53`][rf-a-53]
+  > - [`RF-A-54`][rf-a-54]
+
+**Flujo principal**
+
+1. El administrador abre la matriz de seguimiento de la cohorte y elige un equipo listo para decisión.
+2. El sistema muestra los requisitos de la fase, las entregas con su revisión, la observación del mentor y los puntos que otorgaría la decisión.
+3. El administrador confirma quiénes participaron efectivamente y aprueba el paso.
+4. El sistema cierra la fase, abre la siguiente y otorga los puntos que correspondan.
+
+!!! example "**Alternativas**"
+
+    === "**3a**"
+
+        **Faltan entregas**
+
+        El administrador aprueba con excepción: indica motivo, requisitos
+        dispensados, condiciones y su fecha. El progreso real se conserva.
+
+    === "**3b**"
+
+        **El equipo no sigue**
+
+        Registra que no continúa, con motivo: el equipo queda congelado y la
+        asignación de su mentor finaliza. Entregas, integrantes e historial se
+        conservan.
+
+- **Postcondición:** La fase quedó decidida y el equipo está en la siguiente, o cerrado.
+
+---
+
 ## Sistema
 
 ### CU-A-22
@@ -793,3 +831,5 @@ icon: lucide/folder-lock
 [rf-p-27]: ../requerimientos/funcionales/participantes.md#rf-p-27
 [rn-15]: ../requerimientos/reglas-negocio.md#rn-15
 [rn-18]: ../requerimientos/reglas-negocio.md#rn-18
+[rf-a-53]: ../requerimientos/funcionales/administracion.md#rf-a-53
+[rf-a-54]: ../requerimientos/funcionales/administracion.md#rf-a-54

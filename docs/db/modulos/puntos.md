@@ -42,6 +42,8 @@ Baremo vigente por rango de fechas. Cambiar el baremo no altera lo ya otorgado.
 |         `rol_id`          |     `uuid`     |  sí  |                |        Nulo = aplica a cualquier rol de participación         |
 | `estado_participacion_id` |     `uuid`     |  sí  |                | Desenlace exigido; nulo = cualquier estado con `allow_puntos` |
 | `tipo_reconocimiento_id`  |     `uuid`     |  sí  |                |    Exige un reconocimiento de ese tipo en la participación    |
+|         `evento`          | `varchar(20)`  |  no  | `'validacion'` |         `validacion` / `ingreso_fase` / `culminacion`         |
+|       `fase_orden`        |   `smallint`   |  sí  |                |         Solo en `ingreso_fase`; nulo = cualquier fase         |
 |         `puntos`          |   `smallint`   |  no  |                |                      Puede ser negativo                       |
 |      `especificidad`      |   `smallint`   |  no  |    generada    |         **Almacenada**. Número de criterios no nulos          |
 |        `vigencia`         |  `daterange`   |  no  |                |           Rango de vigencia, semiabierto por arriba           |
@@ -71,6 +73,8 @@ CHECK (
 ```postgresql
 CONSTRAINT excl_reglapuntuacion_vigencia
 EXCLUDE USING gist (
+  evento WITH =,
+  coalesce(fase_orden, 0) WITH =,
   coalesce(tipo_actividad_id,       '00000000-0000-0000-0000-000000000000') WITH =,
   coalesce(programa_id,             '00000000-0000-0000-0000-000000000000') WITH =,
   coalesce(rol_id,                  '00000000-0000-0000-0000-000000000000') WITH =,
@@ -120,6 +124,24 @@ orden, fijo y sin empate:
 1. Si ninguna aplica, la participación se valida sin puntos y aparece en la
    lista de revisión de [`RF-A-31`][rf-a-31].
 
+Solo cuentan las reglas de `evento = 'validacion'`.
+
+### Puntos por fase
+
+`trg_equipofase_otorgar_puntos` otorga los puntos de las actividades por fases,
+con la misma resolución por especificidad sobre las reglas de su evento:
+
+- **`ingreso_fase`:** al abrirse la fase de un equipo, a cada miembro vivo con una
+  participación viva en la actividad. `fase_orden = 1` es la selección del
+  equipo.
+- **`culminacion`:** al aprobarse, ordinariamente o con excepción, la última fase
+  activa, a cada integrante confirmado con `participo = true`.
+
+Los criterios `estado_participacion` y `tipo_reconocimiento` no aplican a estos
+eventos. El asiento cita la participación, así que anularla lo revierte igual que
+los de validación. `puntos/previsualizar-fase/` calcula lo que otorgaría la
+decisión antes de tomarla.
+
 ### Notas de diseño
 
 La restricción de exclusión es lo que convierte _no debería haber dos reglas
@@ -157,6 +179,8 @@ Libro mayor. Cada fila es un asiento y ninguna se edita ni se borra.
 |      `user_id`      |     `uuid`     |  no  |                |   Persona; copiada de la participación si la hay    |
 | `participacion_id`  |     `uuid`     |  sí  |                |   Nulo en los ajustes manuales sin participación    |
 |     `regla_id`      |     `uuid`     |  sí  |                |            Solo en el origen automático             |
+|  `equipo_fase_id`   |     `uuid`     |  sí  |                |       Solo en `ingreso_fase` y `culminacion`        |
+|      `evento`       | `varchar(20)`  |  no  |      `''`      |  Evento del asiento automático; vacío en el resto   |
 |      `puntos`       |   `smallint`   |  no  |                |                Con signo. Nunca cero                |
 |      `origen`       | `varchar(20)`  |  no  |                | `automatico` / `manual` / `reverso` / `importacion` |
 |     `motivo_id`     |     `uuid`     |  sí  |                |       Obligatorio en `manual` y en `reverso`        |
@@ -190,10 +214,10 @@ CHECK (revierte_id IS NULL OR revierte_id <> id)
 
 ### Unicidad
 
-|              Nombre              |                    Definición                    |              Propósito              |
-| :------------------------------: | :----------------------------------------------: | :---------------------------------: |
-|  `unq_movimientopunto_reverso`   |  `(revierte_id) WHERE revierte_id IS NOT NULL`   | Un asiento se revierte una sola vez |
-| `unq_movimientopunto_automatico` | `(participacion_id) WHERE origen = 'automatico'` |  La validación no otorga dos veces  |
+|              Nombre              |                                         Definición                                          |              Propósito              |
+| :------------------------------: | :-----------------------------------------------------------------------------------------: | :---------------------------------: |
+|  `unq_movimientopunto_reverso`   |                        `(revierte_id) WHERE revierte_id IS NOT NULL`                        | Un asiento se revierte una sola vez |
+| `unq_movimientopunto_automatico` | `(participacion_id, evento, equipo_fase_id) NULLS NOT DISTINCT WHERE origen = 'automatico'` |   Ningún evento otorga dos veces    |
 
 ### Triggers
 

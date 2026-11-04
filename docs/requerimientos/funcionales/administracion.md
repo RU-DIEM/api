@@ -246,6 +246,45 @@ un líder declarado, y su composición queda congelada al finalizar la actividad
 para que los reportes históricos no cambien cuando alguien edite un equipo de una
 edición anterior.
 
+### RF-A-51
+
+> **Alcance de la actividad**
+
+Cada edición declara su alcance: institucional, local, nacional o internacional.
+Los reportes de cierre desagregan la participación por alcance.
+
+### RF-A-52
+
+> **Fases y entregables de una edición**
+
+Una actividad puede organizarse en fases ordenadas —Preincubación, Incubación y
+Aceleración en el Programa PIA—, cada una con sus entregables: número, nombre,
+instrucciones, fecha límite, obligatoriedad, criterio de revisión y si
+corresponde al equipo o a cada integrante. Se configuran por edición, no por
+programa, y se pueden ajustar mientras la edición no haya terminado.
+
+### RF-A-53
+
+> **Entregas y su revisión**
+
+El equipo entrega por autoservicio un enlace por entregable; la DIEM puede
+registrar una entrega recibida por otro medio. Cada entrega guarda sus
+versiones. La administración aprueba, pide corrección o no aprueba la última
+versión; el mentor asignado deja observaciones. Un entregable que no aplica se
+marca con justificación y sale del denominador. Entregar no es aprobar.
+
+### RF-A-54
+
+> **Decisión de fase**
+
+Un equipo nunca avanza solo. Con todo lo obligatorio aprobado queda listo para
+decisión, y la administración aprueba el paso a la siguiente fase confirmando
+quiénes participaron. También puede pedir que complete con una nueva fecha,
+pasarlo a revisión manual, aprobarlo con excepción (motivo, requisitos
+dispensados, condiciones y fecha), pausarlo o registrar que no continúa. Solo se
+avanza a la siguiente fase. Entrar a una fase y culminar la última pueden otorgar
+puntos según el baremo.
+
 ---
 
 ## Inscripción

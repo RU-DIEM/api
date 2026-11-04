@@ -47,7 +47,7 @@ Las cuatro fuerzas que dominan el diseño:
 | :--------------------------------------------: | :----------------------------------------------------: |
 |      Asistencia por sesión con código QR       |               Sin requerimiento asociado               |
 |    Formularios de inscripción por actividad    |               Sin requerimiento asociado               |
-|   Evaluación de proyectos y actas de jurado    |               Sin requerimiento asociado               |
+|                Actas de jurado                 |               Sin requerimiento asociado               |
 | Integración con el sistema académico de la UAM |          Sin interfaz disponible del lado UAM          |
 |         Canje de puntos por beneficios         |               Sin requerimiento asociado               |
 |        Notificación por WhatsApp o SMS         | El sistema captura el número pero no lo usa como canal |
@@ -57,9 +57,10 @@ Las cuatro fuerzas que dominan el diseño:
 
     Este modelo incluye el portafolio porque, sin él, la columna _código del
     proyecto_ de la matriz de participaciones queda apuntando a un vacío. Su
-    alcance es el de la matriz: registro, clasificación y trayectoria. No incluye
-    seguimiento de hitos, presupuesto, propiedad intelectual ni transferencia
-    tecnológica, que la matriz tampoco cubre.
+    alcance es el de la matriz: registro, clasificación y trayectoria. El
+    seguimiento por fases y entregables vive en la actividad (`actividad_fase`,
+    `equipo_fase`, `entrega`), no en el portafolio. No incluye presupuesto,
+    propiedad intelectual ni transferencia tecnológica.
 
 !!! note "Sobre la importación"
 

@@ -271,6 +271,7 @@ para deshacer un hecho ya afirmado.
 |    `nombre`     | `varchar(120)` |  no  |         Único por actividad sobre `lower(nombre)`         |
 | `codigo_union`  | `varchar(10)`  |  no  | `^[A-Z0-9]{6,10}$`, único; el que se comparte para unirse |
 | `creado_por_id` |     `uuid`     |  sí  |        Persona; nulo si lo creó la administración         |
+| `propuesta_id`  |     `uuid`     |  sí  |     Proyecto del portafolio que el equipo desarrolla      |
 | `congelado_at`  | `timestamptz`  |  sí  |         Composición fijada al cerrar inscripción          |
 
 ### `equipo_miembro`
@@ -300,6 +301,130 @@ El tamaño mínimo **no** se comprueba por trigger: un equipo se construye
 incorporando miembros de uno en uno y el primero siempre violaría el mínimo. Se
 valida al cerrar la inscripción, donde la administración decide si disuelve el
 equipo incompleto o lo admite.
+
+---
+
+## `equipo_fase`
+
+El paso de un equipo por una fase de su actividad. Seleccionar un equipo abre su
+primera fase; aprobarla abre la siguiente. Una fase nunca avanza sola: llegar a
+todo aprobado solo la deja _lista para decisión_.
+
+- **Régimen:** [Mutable protegida][auditoria], rastreada
+- **Origen:**
+  > - [`RF-A-53`][rf-a-53]
+  > - [`RF-A-54`][rf-a-54]
+
+### Columnas
+
+|        Campo         |     Tipo      | Nulo | Predeterminado |                          Descripción                          |
+| :------------------: | :-----------: | :--: | :------------: | :-----------------------------------------------------------: |
+|     `equipo_id`      |    `uuid`     |  no  |                |                         Llave foránea                         |
+|      `fase_id`       |    `uuid`     |  no  |                |               Llave foránea a `actividad_fase`                |
+|     `estado_id`      |    `uuid`     |  no  |                |             Llave foránea a `estado_equipo_fase`              |
+|     `cerrada_at`     | `timestamptz` |  sí  |                |      La fija el trigger al entrar en un estado terminal       |
+|       `plazo`        |    `date`     |  sí  |                | «Solicitar completar»: reemplaza las fechas límite del equipo |
+|    `revision_el`     |    `date`     |  sí  |                |                Fecha de revisión de una pausa                 |
+| `observacion_mentor` |    `text`     |  no  |      `''`      |                                                               |
+| `mentor_observo_at`  | `timestamptz` |  sí  |                |                                                               |
+|    `observacion`     |    `text`     |  no  |      `''`      |                  Observación de la decisión                   |
+|  `decidida_por_id`   |    `uuid`     |  sí  |                |                      Cuenta que decidió                       |
+|    `decidida_at`     | `timestamptz` |  sí  |                |                                                               |
+|    `condiciones`     |    `text`     |  no  |      `''`      |                 Condiciones de una excepción                  |
+| `condiciones_vencen` |    `date`     |  sí  |                |                                                               |
+|     `motivo_id`      |    `uuid`     |  sí  |                |               Pausa, excepción o «no continúa»                |
+| `motivo_descripcion` |    `text`     |  no  |      `''`      |                                                               |
+
+### Unicidad
+
+|          Nombre          |               Definición               |           Propósito            |
+| :----------------------: | :------------------------------------: | :----------------------------: |
+|   `unq_equipofase_par`   |         `(equipo_id, fase_id)`         |   Una fase se cursa una vez    |
+| `unq_equipofase_abierta` | `(equipo_id) WHERE cerrada_at IS NULL` | Una sola fase abierta a la vez |
+
+### Triggers
+
+|                      Nombre                      |                   Evento                    | Momento  | Nivel |                                      Regla                                      |        Origen        |
+| :----------------------------------------------: | :-----------------------------------------: | :------: | :---: | :-----------------------------------------------------------------------------: | :------------------: |
+| `trg_equipofase_estado_*` / `_transicion_valida` |            `INSERT`<br/>`UPDATE`            | `BEFORE` | `ROW` |                            Ciclo de vida del estado                             | [Familia][t-estado]  |
+|             `trg_equipofase_motivo`              |            `INSERT`<br/>`UPDATE`            | `BEFORE` | `ROW` |         Motivo de `pausa_fase`, `excepcion_fase` o `no_continua_equipo`         | [Familia][t-motivo]  |
+|       `trg_equipofase_actividad_coherente`       | `INSERT`<br/>`UPDATE OF equipo_id, fase_id` | `BEFORE` | `ROW` |               La fase es de la actividad del equipo y está activa               | [`RF-A-53`][rf-a-53] |
+|        `trg_equipofase_actividad_vigente`        |                  `INSERT`                   | `BEFORE` | `ROW` |                     La actividad está publicada o en curso                      | [`RF-A-53`][rf-a-53] |
+|            `trg_equipofase_secuencia`            |                  `INSERT`                   | `BEFORE` | `ROW` |       Solo la primera fase, o la siguiente a una aprobada; nunca un salto       | [`RF-A-54`][rf-a-54] |
+|             `trg_equipofase_cierre`              |     `INSERT`<br/>`UPDATE OF estado_id`      | `BEFORE` | `ROW` |                Fija `cerrada_at` al entrar en un estado terminal                | [`RF-A-54`][rf-a-54] |
+|            `trg_equipofase_aprobable`            |            `UPDATE OF estado_id`            | `BEFORE` | `ROW` | `aprobada` exige todo entregable obligatorio aprobado, dispensado o «no aplica» | [`RF-A-54`][rf-a-54] |
+|         `trg_equipofase_crear_entregas`          |                  `INSERT`                   | `AFTER`  | `ROW` |            Crea una entrega pendiente por entregable vivo de la fase            | [Familia][t-efecto]  |
+|         `trg_equipofase_otorgar_puntos`          |     `INSERT`<br/>`UPDATE OF estado_id`      | `AFTER`  | `ROW` |     Puntos de `ingreso_fase` y de `culminacion`; ver [Puntos][puntos-fase]      | [Familia][t-efecto]  |
+
+### `equipo_fase_integrante`
+
+Quiénes participaron efectivamente en la fase, confirmado al decidirla. Un
+integrante retirado antes del cierre queda con `participo = false`.
+
+|      Campo       |   Tipo    | Nulo | Predeterminado |                             Descripción                              |
+| :--------------: | :-------: | :--: | :------------: | :------------------------------------------------------------------: |
+| `equipo_fase_id` |  `uuid`   |  no  |                |                            Llave foránea                             |
+|    `user_id`     |  `uuid`   |  no  |                | Persona; fue miembro del equipo (`trg_equipofaseintegrante_miembro`) |
+|   `participo`    | `boolean` |  no  |     `true`     |                                                                      |
+
+### Notas de diseño
+
+«Listo para revisión» (todo obligatorio entregado) y «listo para decisión» (todo
+obligatorio aprobado) no se guardan: se calculan de las entregas en cada lectura,
+igual que los conteos `entregados` y `aprobados`. Aprobar con excepción conserva
+el progreso real: las entregas dispensadas siguen en su estado, con
+`dispensada_at`. Aprobar la fase no cambia la etapa del proyecto en el
+portafolio; esa es una confirmación aparte.
+
+---
+
+## `entrega` y `entrega_version`
+
+La entrega de un entregable por un equipo (o por una persona, si el entregable es
+por persona) y sus versiones. Entregar y aprobar son pasos distintos.
+
+- **Régimen:** [Mutable protegida][auditoria], rastreada
+- **Origen:**
+  > - [`RF-A-53`][rf-a-53]
+
+### `entrega`
+
+|      Campo       |     Tipo      | Nulo | Predeterminado |                                             Descripción                                             |
+| :--------------: | :-----------: | :--: | :------------: | :-------------------------------------------------------------------------------------------------: |
+| `equipo_fase_id` |    `uuid`     |  no  |                |                                            Llave foránea                                            |
+| `entregable_id`  |    `uuid`     |  no  |                |                                            Llave foránea                                            |
+|    `user_id`     |    `uuid`     |  sí  |                |                                   Solo en entregables por persona                                   |
+|     `estado`     | `varchar(20)` |  no  | `'pendiente'`  | `pendiente` / `entregado` / `en_revision` / `aprobado` / `correccion` / `no_aprobado` / `no_aplica` |
+| `fecha_entrega`  |    `date`     |  sí  |                |                                   Recepción de la última versión                                    |
+| `dispensada_at`  | `timestamptz` |  sí  |                |                                Dispensada por una excepción de fase                                 |
+| `justificacion`  |    `text`     |  no  |      `''`      |                                     Obligatoria en `no_aplica`                                      |
+
+El estado lo mantienen los triggers de `entrega_version`: una versión nueva la
+deja `entregado`; su revisión la mueve a `aprobado`, `correccion` o
+`no_aprobado`; la observación del mentor sin revisión, a `en_revision`. El atraso
+se calcula contra `coalesce(equipo_fase.plazo, entregable.fecha_limite)` y no
+reemplaza el estado.
+
+### `entrega_version`
+
+|         Campo          |      Tipo      | Nulo |  Predeterminado  |                    Descripción                    |
+| :--------------------: | :------------: | :--: | :--------------: | :-----------------------------------------------: |
+|      `entrega_id`      |     `uuid`     |  no  |                  |                   Llave foránea                   |
+|        `numero`        |   `smallint`   |  no  |                  |       Lo asigna `trg_entregaversion_numero`       |
+|        `enlace`        | `varchar(500)` |  no  |                  |           Carpeta o documento de Drive            |
+|        `origen`        | `varchar(20)`  |  no  | `'autoservicio'` | `autoservicio` / `correo` / `presencial` / `otro` |
+|   `fecha_recepcion`    |     `date`     |  no  |                  |                                                   |
+|  `registrada_por_id`   |     `uuid`     |  sí  |                  |                      Cuenta                       |
+|     `observacion`      |     `text`     |  no  |       `''`       |                                                   |
+|  `observacion_mentor`  |     `text`     |  no  |       `''`       |                                                   |
+|       `revision`       | `varchar(20)`  |  no  |       `''`       |     `aprobado` / `correccion` / `no_aprobado`     |
+|   `revisada_por_id`    |     `uuid`     |  sí  |                  |                      Cuenta                       |
+|     `revisada_at`      | `timestamptz`  |  sí  |                  |           Obligatoria si hay `revision`           |
+| `observacion_revision` |     `text`     |  no  |       `''`       |                                                   |
+
+Enlace, origen y fecha de recepción son de solo lectura
+(`trg_readonly_recepcion`). Revisar una versión anterior no cambia el estado de
+la entrega: manda la última.
 
 ---
 
@@ -428,3 +553,6 @@ institucional falsa sobre una persona.
 [rn-11]: ../../requerimientos/reglas-negocio.md#rn-11
 [rn-12]: ../../requerimientos/reglas-negocio.md#rn-12
 [rn-13]: ../../requerimientos/reglas-negocio.md#rn-13
+[puntos-fase]: puntos.md#puntos-por-fase
+[rf-a-53]: ../../requerimientos/funcionales/administracion.md#rf-a-53
+[rf-a-54]: ../../requerimientos/funcionales/administracion.md#rf-a-54

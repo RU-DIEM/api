@@ -261,14 +261,14 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 
 ### Ciclo de vida, motivo y catálogo activo
 
-|             Trigger             |                                                 Tablas                                                 |
-| :-----------------------------: | :----------------------------------------------------------------------------------------------------: |
-|   `trg_<tabla>_estado_activo`   | `rudiuser`, `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta` |
-|  `trg_<tabla>_estado_terminal`  |                                            Las mismas siete                                            |
-| `trg_<tabla>_transicion_valida` |                        `actividad`, `inscripcion`, `participacion`, `propuesta`                        |
-| `trg_<tabla>_estado_coherente`  |       `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta`       |
-|      `trg_<tabla>_motivo`       |                                          7 tablas, ver arriba                                          |
-|  `trg_<tabla>_catalogo_activo`  |             `programa`, `actividad`, `participacion`, `reconocimiento`, `reglapuntuacion`              |
+|             Trigger             |                                                        Tablas                                                        |
+| :-----------------------------: | :------------------------------------------------------------------------------------------------------------------: |
+|   `trg_<tabla>_estado_activo`   | `rudiuser`, `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta`, `equipofase` |
+|  `trg_<tabla>_estado_terminal`  |                                                   Las mismas ocho                                                    |
+| `trg_<tabla>_transicion_valida` |                        `actividad`, `inscripcion`, `participacion`, `propuesta`, `equipofase`                        |
+| `trg_<tabla>_estado_coherente`  |              `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta`              |
+|      `trg_<tabla>_motivo`       |                                                 7 tablas, ver arriba                                                 |
+|  `trg_<tabla>_catalogo_activo`  |         `programa`, `actividad`, `participacion`, `reconocimiento`, `reglapuntuacion`, `actividadentregable`         |
 
 ### Persona y perfiles
 
@@ -317,6 +317,23 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 |     `trg_propuesta_clasificada_marca`     |      Derivación      |    [`Portafolio`][portafolio]    |
 |     `trg_propuesta_actividad_origen`      | Efecto en otra tabla |    [`Portafolio`][portafolio]    |
 |    `trg_indicadorperiodo_anio_cerrado`    |      Coherencia      |     [`Analítica`][analitica]     |
+|       `trg_actividadfase_editable`        |      Coherencia      |   [`Actividades`][actividades]   |
+|        `trg_actividadfase_en_uso`         |      Coherencia      |   [`Actividades`][actividades]   |
+|    `trg_actividadentregable_editable`     |      Coherencia      |   [`Actividades`][actividades]   |
+|     `trg_actividadentregable_en_uso`      |      Coherencia      |   [`Actividades`][actividades]   |
+| `trg_actividadentregable_crear_entregas`  | Efecto en otra tabla |   [`Actividades`][actividades]   |
+|   `trg_equipofase_actividad_coherente`    |      Coherencia      | [`Participación`][participacion] |
+|    `trg_equipofase_actividad_vigente`     |      Coherencia      | [`Participación`][participacion] |
+|        `trg_equipofase_secuencia`         |      Coherencia      | [`Participación`][participacion] |
+|          `trg_equipofase_cierre`          |      Derivación      | [`Participación`][participacion] |
+|        `trg_equipofase_aprobable`         |      Coherencia      | [`Participación`][participacion] |
+|      `trg_equipofase_crear_entregas`      | Efecto en otra tabla | [`Participación`][participacion] |
+|    `trg_equipofaseintegrante_miembro`     |      Coherencia      | [`Participación`][participacion] |
+|          `trg_entrega_coherente`          |      Coherencia      | [`Participación`][participacion] |
+|        `trg_entregaversion_numero`        |      Derivación      | [`Participación`][participacion] |
+|       `trg_entregaversion_recibida`       | Efecto en otra tabla | [`Participación`][participacion] |
+|       `trg_entregaversion_revisada`       | Efecto en otra tabla | [`Participación`][participacion] |
+|      `trg_equipofase_otorgar_puntos`      | Efecto en otra tabla |        [`Puntos`][puntos]        |
 
 ### Triggers del diseño original que no existen
 

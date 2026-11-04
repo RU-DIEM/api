@@ -34,15 +34,14 @@ Iniciativa recurrente que agrupa ediciones a lo largo de los años.
 
 ### Columnas
 
-|        Campo        |      Tipo      | Nulo | Predeterminado |                     Descripción                     |
-| :-----------------: | :------------: | :--: | :------------: | :-------------------------------------------------: |
-|      `codigo`       | `varchar(50)`  |  no  |                |    Identificador estable: `hackathon_nicaragua`     |
-|      `nombre`       | `varchar(200)` |  no  |                |                Denominación oficial                 |
-|   `nombre_corto`    | `varchar(60)`  |  no  |      `''`      |               Para tablas y gráficos                |
-|    `descripcion`    |     `text`     |  no  |      `''`      |                                                     |
-| `tipo_actividad_id` |     `uuid`     |  sí  |                |          Tipo por defecto de sus ediciones          |
-| `is_institucional`  |   `boolean`    |  no  |     `true`     | Falso en programas de terceros que la DIEM acompaña |
-|     `is_active`     |   `boolean`    |  no  |     `true`     |       Falso = ya no se crean ediciones nuevas       |
+|        Campo        |      Tipo      | Nulo | Predeterminado |                 Descripción                  |
+| :-----------------: | :------------: | :--: | :------------: | :------------------------------------------: |
+|      `codigo`       | `varchar(50)`  |  no  |                | Identificador estable: `hackathon_nicaragua` |
+|      `nombre`       | `varchar(200)` |  no  |                |             Denominación oficial             |
+|   `nombre_corto`    | `varchar(60)`  |  no  |      `''`      |            Para tablas y gráficos            |
+|    `descripcion`    |     `text`     |  no  |      `''`      |                                              |
+| `tipo_actividad_id` |     `uuid`     |  sí  |                |      Tipo por defecto de sus ediciones       |
+|     `is_active`     |   `boolean`    |  no  |     `true`     |   Falso = ya no se crean ediciones nuevas    |
 
 ### Unicidad
 
@@ -64,9 +63,9 @@ Desactivar un programa no lo retira de los reportes: retira la posibilidad de
 crearle ediciones nuevas. El Rally Latinoamericano puede dejar de organizarse y
 sus tres ediciones anteriores siguen contando en la participación histórica.
 
-`is_institucional` distingue lo que la DIEM organiza de lo que acompaña. La
-distinción importa en los reportes de gestión, donde no es lo mismo haber
-organizado veinte actividades que haber participado en veinte.
+El alcance de cada edición (institucional, local, nacional o internacional) se
+declara en la `actividad`, no en el programa: una misma iniciativa puede tener
+ediciones locales y una final nacional.
 
 ---
 
@@ -84,33 +83,34 @@ que se relacionan inscripciones, participaciones y mentores.
 
 ### Columnas
 
-|          Campo          |      Tipo      | Nulo | Predeterminado |                     Descripción                      |
-| :---------------------: | :------------: | :--: | :------------: | :--------------------------------------------------: |
-|      `programa_id`      |     `uuid`     |  sí  |                |       Nulo en actividades únicas sin programa        |
-|        `nombre`         | `varchar(200)` |  no  |                |                                                      |
-|   `etiqueta_edicion`    | `varchar(60)`  |  no  |      `''`      | `Edición 2025`, `I Cohorte 2026`, `II semestre 2025` |
-|      `descripcion`      |     `text`     |  no  |      `''`      |                                                      |
-|   `tipo_actividad_id`   |     `uuid`     |  no  |                |           Llave foránea a `tipo_actividad`           |
-|       `modalidad`       | `varchar(20)`  |  no  | `'presencial'` |         `presencial` / `virtual` / `hibrida`         |
-|         `lugar`         | `varchar(200)` |  no  |      `''`      |              Vacío en modalidad virtual              |
-|         `anio`          |   `smallint`   |  no  |                |          Año de reporte, por [`D-14`][d-14]          |
-|     `fecha_inicio`      |     `date`     |  no  |                |                                                      |
-|       `fecha_fin`       |     `date`     |  sí  |                |             Nula mientras no se conozca              |
-|  `inscripcion_abre_at`  | `timestamptz`  |  sí  |                |            Nula = sin inscripción previa             |
-| `inscripcion_cierra_at` | `timestamptz`  |  sí  |                |                                                      |
-|         `cupo`          |   `smallint`   |  sí  |                |                  Nulo = sin límite                   |
-|   `inscritos_activos`   |   `smallint`   |  no  |      `0`       |            Contador mantenido por trigger            |
-|  `admite_lista_espera`  |   `boolean`    |  no  |     `true`     |                                                      |
-|    `admite_equipos`     |   `boolean`    |  no  |    `false`     |                                                      |
-|      `equipo_min`       |   `smallint`   |  sí  |                |                                                      |
-|      `equipo_max`       |   `smallint`   |  sí  |                |                                                      |
-|      `puntos_base`      |   `smallint`   |  sí  |                |   Prevalece sobre el baremo general si tiene valor   |
-|       `estado_id`       |     `uuid`     |  no  |                |          Llave foránea a `estado_actividad`          |
-|     `publicada_at`      | `timestamptz`  |  sí  |                |                                                      |
-|     `cancelada_at`      | `timestamptz`  |  sí  |                |                   Marca de cierre                    |
-|       `motivo_id`       |     `uuid`     |  sí  |                |               Obligatorio al cancelar                |
-|  `motivo_descripcion`   |     `text`     |  no  |      `''`      |  Exigida si el motivo declara `require_descripcion`  |
-|   `enlace_evidencia`    | `varchar(500)` |  no  |      `''`      |         Carpeta o expediente de la actividad         |
+|          Campo          |      Tipo      | Nulo |  Predeterminado   |                       Descripción                        |
+| :---------------------: | :------------: | :--: | :---------------: | :------------------------------------------------------: |
+|      `programa_id`      |     `uuid`     |  sí  |                   |         Nulo en actividades únicas sin programa          |
+|        `nombre`         | `varchar(200)` |  no  |                   |                                                          |
+|   `etiqueta_edicion`    | `varchar(60)`  |  no  |       `''`        |   `Edición 2025`, `I Cohorte 2026`, `II semestre 2025`   |
+|      `descripcion`      |     `text`     |  no  |       `''`        |                                                          |
+|   `tipo_actividad_id`   |     `uuid`     |  no  |                   |             Llave foránea a `tipo_actividad`             |
+|       `modalidad`       | `varchar(20)`  |  no  |  `'presencial'`   |           `presencial` / `virtual` / `hibrida`           |
+|         `lugar`         | `varchar(200)` |  no  |       `''`        |                Vacío en modalidad virtual                |
+|        `alcance`        | `varchar(20)`  |  no  | `'institucional'` | `institucional` / `local` / `nacional` / `internacional` |
+|         `anio`          |   `smallint`   |  no  |                   |            Año de reporte, por [`D-14`][d-14]            |
+|     `fecha_inicio`      |     `date`     |  no  |                   |                                                          |
+|       `fecha_fin`       |     `date`     |  sí  |                   |               Nula mientras no se conozca                |
+|  `inscripcion_abre_at`  | `timestamptz`  |  sí  |                   |              Nula = sin inscripción previa               |
+| `inscripcion_cierra_at` | `timestamptz`  |  sí  |                   |                                                          |
+|         `cupo`          |   `smallint`   |  sí  |                   |                    Nulo = sin límite                     |
+|   `inscritos_activos`   |   `smallint`   |  no  |        `0`        |              Contador mantenido por trigger              |
+|  `admite_lista_espera`  |   `boolean`    |  no  |      `true`       |                                                          |
+|    `admite_equipos`     |   `boolean`    |  no  |      `false`      |                                                          |
+|      `equipo_min`       |   `smallint`   |  sí  |                   |                                                          |
+|      `equipo_max`       |   `smallint`   |  sí  |                   |                                                          |
+|      `puntos_base`      |   `smallint`   |  sí  |                   |     Prevalece sobre el baremo general si tiene valor     |
+|       `estado_id`       |     `uuid`     |  no  |                   |            Llave foránea a `estado_actividad`            |
+|     `publicada_at`      | `timestamptz`  |  sí  |                   |                                                          |
+|     `cancelada_at`      | `timestamptz`  |  sí  |                   |                     Marca de cierre                      |
+|       `motivo_id`       |     `uuid`     |  sí  |                   |                 Obligatorio al cancelar                  |
+|  `motivo_descripcion`   |     `text`     |  no  |       `''`        |    Exigida si el motivo declara `require_descripcion`    |
+|   `enlace_evidencia`    | `varchar(500)` |  no  |       `''`        |           Carpeta o expediente de la actividad           |
 
 ### Llaves foráneas
 
@@ -126,6 +126,9 @@ que se relacionan inscripciones, participaciones y mentores.
 ```postgresql
 CONSTRAINT chk_actividad_modalidad
 CHECK (modalidad IN ('hibrida', 'presencial', 'virtual'))
+
+CONSTRAINT chk_actividad_alcance
+CHECK (alcance IN ('institucional', 'internacional', 'local', 'nacional'))
 
 CONSTRAINT chk_actividad_lugar_virtual
 CHECK (modalidad <> 'virtual' OR lugar = '')
@@ -239,6 +242,83 @@ que los reportes necesitan, ya la dan `anio` y `programa_id`.
 Una persona cumple un solo rol de responsabilidad por actividad. Si coordina y
 facilita, se registra el mayor.
 
+---
+
+## `actividad_fase`
+
+Etapa de una edición: Preincubación, Incubación y Aceleración en el Programa PIA.
+Cada edición configura y edita sus propias fases, sin heredarlas del programa.
+
+- **Régimen:** [Baja lógica][auditoria], rastreada
+- **Volumen estimado:** 0-5 por actividad
+- **Origen:**
+  > - [`RF-A-52`][rf-a-52]
+
+### Columnas
+
+|             Campo             |      Tipo      | Nulo | Predeterminado |                   Descripción                   |
+| :---------------------------: | :------------: | :--: | :------------: | :---------------------------------------------: |
+|        `actividad_id`         |     `uuid`     |  no  |                |                  Llave foránea                  |
+|            `orden`            |   `smallint`   |  no  |                |       Posición en el recorrido, desde `1`       |
+|           `nombre`            | `varchar(120)` |  no  |                |                                                 |
+|         `descripcion`         |     `text`     |  no  |      `''`      |                                                 |
+|        `fecha_inicio`         |     `date`     |  sí  |                |                                                 |
+|          `fecha_fin`          |     `date`     |  sí  |                |                                                 |
+| `requiere_observacion_mentor` |   `boolean`    |  no  |    `false`     | Aprobar la fase exige la observación del mentor |
+|          `is_active`          |   `boolean`    |  no  |     `true`     |                                                 |
+
+### Unicidad
+
+|           Nombre           |                        Definición                         |
+| :------------------------: | :-------------------------------------------------------: |
+| `unq_actividadfase_orden`  |          `(actividad_id, orden) WHERE is_active`          |
+| `unq_actividadfase_nombre` | `(actividad_id, upper(unaccent(nombre))) WHERE is_active` |
+
+### Triggers
+
+|            Nombre            |        Evento         | Momento  | Nivel |                            Regla                            |        Origen        |
+| :--------------------------: | :-------------------: | :------: | :---: | :---------------------------------------------------------: | :------------------: |
+| `trg_actividadfase_editable` | `INSERT`<br/>`UPDATE` | `BEFORE` | `ROW` | Rechaza cambios si la actividad está finalizada o cancelada | [`RF-A-52`][rf-a-52] |
+|  `trg_actividadfase_en_uso`  | `UPDATE OF is_active` | `BEFORE` | `ROW` |            Una fase con equipos no se desactiva             | [`RF-A-52`][rf-a-52] |
+
+---
+
+## `actividad_entregable`
+
+Lo que un equipo, o cada uno de sus integrantes, entrega en una fase: las fichas
+de la Preincubación.
+
+- **Régimen:** [Baja lógica][auditoria], rastreada
+- **Volumen estimado:** 0-10 por fase
+- **Origen:**
+  > - [`RF-A-52`][rf-a-52]
+
+### Columnas
+
+|        Campo        |      Tipo      | Nulo | Predeterminado |                      Descripción                       |
+| :-----------------: | :------------: | :--: | :------------: | :----------------------------------------------------: |
+|      `fase_id`      |     `uuid`     |  no  |                |            Llave foránea a `actividad_fase`            |
+|       `orden`       |   `smallint`   |  no  |                |                                                        |
+|      `nombre`       | `varchar(120)` |  no  |                |                                                        |
+|    `descripcion`    |     `text`     |  no  |      `''`      |              Instrucciones para el equipo              |
+| `criterio_revision` |     `text`     |  no  |      `''`      |                Qué se revisa al aprobar                |
+|   `fecha_limite`    |     `date`     |  sí  |                |        Un equipo con `plazo` propio usa el suyo        |
+|  `is_obligatorio`   |   `boolean`    |  no  |     `true`     | Solo los obligatorios cuentan para el avance ordinario |
+|      `sujeto`       | `varchar(20)`  |  no  |   `'equipo'`   |       `equipo` / `persona` (uno por integrante)        |
+|     `is_active`     |   `boolean`    |  no  |     `true`     |                                                        |
+
+### Triggers
+
+|                  Nombre                   |        Evento         | Momento  | Nivel |                            Regla                            |        Origen         |
+| :---------------------------------------: | :-------------------: | :------: | :---: | :---------------------------------------------------------: | :-------------------: |
+| `trg_actividadentregable_catalogo_activo` |       `INSERT`        | `BEFORE` | `ROW` |                  La fase debe estar activa                  | [Familia][t-catalogo] |
+|    `trg_actividadentregable_editable`     | `INSERT`<br/>`UPDATE` | `BEFORE` | `ROW` | Rechaza cambios si la actividad está finalizada o cancelada | [`RF-A-52`][rf-a-52]  |
+|     `trg_actividadentregable_en_uso`      | `UPDATE OF is_active` | `BEFORE` | `ROW` |         Un entregable con versiones no se desactiva         | [`RF-A-52`][rf-a-52]  |
+| `trg_actividadentregable_crear_entregas`  |       `INSERT`        | `AFTER`  | `ROW` | Crea la entrega pendiente de cada equipo que cursa la fase  |  [Familia][t-efecto]  |
+
+Un entregable añadido a mitad de la fase aparece como pendiente para los
+equipos que la cursan; los que ya la cerraron no lo reciben.
+
 [asignacion]: participacion.md#asignacion_mentor
 [auditoria]: ../convenciones.md#auditoria-por-tabla
 [t-catalogo]: ../triggers.md#catalogo-activo
@@ -255,5 +335,7 @@ facilita, se registra el mayor.
 [rf-a-18]: ../../requerimientos/funcionales/administracion.md#rf-a-18
 [rf-a-19]: ../../requerimientos/funcionales/administracion.md#rf-a-19
 [rf-a-42]: ../../requerimientos/funcionales/administracion.md#rf-a-42
+[rf-a-51]: ../../requerimientos/funcionales/administracion.md#rf-a-51
+[rf-a-52]: ../../requerimientos/funcionales/administracion.md#rf-a-52
 [rf-p-14]: ../../requerimientos/funcionales/participantes.md#rf-p-14
 [rf-p-18]: ../../requerimientos/funcionales/participantes.md#rf-p-18
