@@ -19,10 +19,8 @@ from api_core.services.operations import (
     RetrieveOperation,
     UpdateOperation,
 )
-from api_exceptions.errors import NotFoundError
 from rudi_auth.filtersets.identificador import IdentificadorUserFilterSet
-from rudi_auth.models import ConsentimientoDatos, IdentificadorUser, RudiUser
-from rudi_auth.schemas.consentimiento import ConsentimientoDatosGet
+from rudi_auth.models import IdentificadorUser, RudiUser
 from rudi_auth.schemas.identificador import (
     IdentificadorUserFilterQuery,
     IdentificadorUserGet,
@@ -79,32 +77,6 @@ class MeDetailController(
 
     def lookup(self) -> UserPath:
         return UserPath(user_id=self.request.user.pk)
-
-
-########################################################################################
-
-
-class MeConsentimientoController(
-    SelfScopedMixin,
-    ModelController[
-        CustomPydanticFastSerializer,
-        ConsentimientoDatos,
-        ConsentimientoDatosGet,
-    ],
-):
-    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {HTTPMethod.GET: ()}
-
-    self_field: ClassVar[str] = "user__user"
-
-    async def get(self) -> ConsentimientoDatosGet:
-        consentimiento: ConsentimientoDatos | None = await self.qs.afirst()
-
-        if consentimiento is None:
-            raise NotFoundError(
-                detail="Su cuenta no tiene un consentimiento registrado.",
-            )
-
-        return self.mapper(consentimiento, self.schema)
 
 
 ########################################################################################

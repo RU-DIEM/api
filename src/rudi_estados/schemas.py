@@ -4,7 +4,6 @@ from api_core.schemas.get import BaseGet
 from rudi_estados.filtersets import (
     EstadoActividadFilterSet,
     EstadoAsignacionMentorFilterSet,
-    EstadoConsentimientoFilterSet,
     EstadoConstanciaFilterSet,
     EstadoInscripcionFilterSet,
     EstadoParticipacionFilterSet,
@@ -46,11 +45,6 @@ class EstadoAsignacionMentorGet(RudiEstadoGet):
     require_motivo: bool
 
 
-class EstadoConsentimientoGet(RudiSourceAwareEstadoGet):
-    allow_reporte: bool
-    allow_comunicacion: bool
-
-
 class EstadoConstanciaGet(RudiEstadoGet):
     valid: bool
     require_motivo: bool
@@ -75,7 +69,6 @@ class EstadoPropuestaGet(RudiEstadoGet):
 class EstadoRudiUserGet(RudiEstadoGet):
     allow_ingreso: bool
     allow_inscripcion: bool
-    visible_reportes: bool
     require_motivo: bool
 
 
@@ -91,10 +84,6 @@ EstadoAsignacionMentorFilterAllQuery = build_filter_query(
     EstadoAsignacionMentorFilterSet,
 )
 
-EstadoConsentimientoFilterAllQuery = build_filter_query(
-    UnpaginatedFilterQuery,
-    EstadoConsentimientoFilterSet,
-)
 
 EstadoConstanciaFilterAllQuery = build_filter_query(
     UnpaginatedFilterQuery,

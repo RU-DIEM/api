@@ -7,7 +7,6 @@ from api_core.filtersets import ApiSoftDeleteFilterSet
 from rudi_estados.models import (
     EstadoActividad,
     EstadoAsignacionMentor,
-    EstadoConsentimiento,
     EstadoConstancia,
     EstadoInscripcion,
     EstadoParticipacion,
@@ -54,12 +53,6 @@ class EstadoAsignacionMentorFilterSet(RudiEstadoFilterSet):
 
 
 ########################################################################################
-
-
-class EstadoConsentimientoFilterSet(RudiEstadoFilterSet):
-    class Meta(RudiEstadoFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
-        fields: Sequence[str] = ()
-        model: type[Model] = EstadoConsentimiento
 
 
 ########################################################################################

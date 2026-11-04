@@ -7,7 +7,6 @@ from api_exceptions.errors import BadRequestError, ConflictError
 from rudi_estados.models import (
     EstadoActividad,
     EstadoAsignacionMentor,
-    EstadoConsentimiento,
     EstadoConstancia,
     EstadoInscripcion,
     EstadoParticipacion,
@@ -25,7 +24,6 @@ if TYPE_CHECKING:
 ESTADOS: dict[str, type[RudiEstado]] = {
     "actividad": EstadoActividad,
     "asignacion_mentor": EstadoAsignacionMentor,
-    "consentimiento": EstadoConsentimiento,
     "constancia": EstadoConstancia,
     "inscripcion": EstadoInscripcion,
     "participacion": EstadoParticipacion,

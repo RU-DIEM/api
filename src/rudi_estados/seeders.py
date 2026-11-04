@@ -5,7 +5,6 @@ from rudi_estados.enums import ActorTypes, InputSourceTypes
 from rudi_estados.models import (
     EstadoActividad,
     EstadoAsignacionMentor,
-    EstadoConsentimiento,
     EstadoConstancia,
     EstadoInscripcion,
     EstadoParticipacion,
@@ -86,40 +85,6 @@ USUARIO_ESTADOS: Final[Sequence[dict]] = (
         "codigo": "suspendida",
         "etiqueta": "Suspendida",
         "require_motivo": True,
-    },
-    {
-        "codigo": "anonimizada",
-        "etiqueta": "Anonimizada",
-        "terminal": True,
-        "visible_reportes": False,
-    },
-)
-
-CONSENTIMIENTO_ESTADOS: Final[Sequence[dict]] = (
-    {
-        "allow_comunicacion": True,
-        "allow_reporte": True,
-        "codigo": "otorgado",
-        "etiqueta": "Otorgado",
-        "initial": True,
-        "source": InputSourceTypes.SELF.value,
-    },
-    {
-        "codigo": "pendiente_verificar",
-        "etiqueta": "Pendiente de verificar",
-        "initial": True,
-        "source": InputSourceTypes.MODERN.value,
-    },
-    {
-        "codigo": "no_autorizado",
-        "etiqueta": "No autorizado",
-        "initial": True,
-        "source": InputSourceTypes.LEGACY.value,
-    },
-    {
-        "codigo": "retirado",
-        "etiqueta": "Retirado",
-        "terminal": True,
     },
 )
 
@@ -327,7 +292,6 @@ PROPUESTA_TRANSICIONES: Final[Sequence[tuple[str, str, str, bool]]] = (
 @register_structural(app_label="rudiestados", name="estados")
 def seed_estados() -> None:
     seed_estado(EstadoRudiUser, USUARIO_ESTADOS)
-    seed_estado(EstadoConsentimiento, CONSENTIMIENTO_ESTADOS)
     seed_estado(EstadoAsignacionMentor, ASIGNACION_ESTADOS)
     seed_estado(EstadoConstancia, CONSTANCIA_ESTADOS)
 

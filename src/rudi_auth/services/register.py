@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, Final, override
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
 from django.db.transaction import atomic
-from django.utils.timezone import now
 from django.views.decorators.debug import sensitive_variables
 
 from api_auth.enums import VerificationPurposes
@@ -14,31 +13,22 @@ from api_auth.services.user import (
     check_password_strength,
     dump_user_post_data,
 )
+from api_auth.services.verification import issue_code
 from api_core.services.operations import CreateOperation
 from api_core.services.operations.m2m import write_m2m_post
 from api_exceptions.enums import ConflictErrorTypes, RequestScopes
 from api_exceptions.errors import ConflictError
 from api_utils.db import set_immediate_constraints
-from rudi_auth.enums import ConsentimientoCanalTypes
-from rudi_auth.models import (
-    ConsentimientoDatos,
-    IdentificadorUser,
-    PoliticaPrivacidad,
-    RudiUser,
-)
+from rudi_auth.models import IdentificadorUser, RudiUser
 from rudi_estados.enums import InputSourceTypes
 
-from .estados import (
-    initial_estado_consentimiento,
-    initial_estado_user,
-)
-from .politica import load_politica_vigente
+from .estados import initial_estado_user
 from .verificacion import issue_codigo
 
 if TYPE_CHECKING:
     from api_core.schemas.base import DTO
     from api_utils.types import DatabaseModel
-    from rudi_estados.models import EstadoConsentimiento, EstadoRudiUser
+    from rudi_estados.models import EstadoRudiUser
 
 ########################################################################################
 
@@ -84,9 +74,7 @@ def check_cuenta_disponible(email: str, username: str) -> None:
 class RudiUserCreateOperation[Get: DTO, Post: DTO](CreateOperation[Get, Post]):
     __slots__ = ()
 
-    canal: ConsentimientoCanalTypes = ConsentimientoCanalTypes.PORTAL
     origen: InputSourceTypes = InputSourceTypes.SELF
-    proposito: VerificationPurposes = VerificationPurposes.EMAIL
 
     @override
     @sensitive_variables()
@@ -109,31 +97,32 @@ class RudiUserCreateOperation[Get: DTO, Post: DTO](CreateOperation[Get, Post]):
     @sensitive_variables()
     async def execute(self, data: dict) -> DatabaseModel:
         estado = await initial_estado_user()
-        consentimiento = await initial_estado_consentimiento(self.origen)
-        politica = await load_politica_vigente()
 
         user: RudiUser = await sync_to_async(func=self.persist)(
-            consentimiento=consentimiento,
             data=data,
             estado=estado,
-            politica=politica,
         )
 
-        await issue_codigo(
-            proposito=self.proposito,
-            user=user.user,
-        )
+        await self.issue(user.user)
 
         return user
+
+    @sensitive_variables()
+    async def issue(self, cuenta: ApiUser) -> None:  # ruff: ignore[no-self-use]
+        # the account is inactive until the address is proven, which is why
+        # the code is issued directly instead of through `issue_email_verification`
+        await issue_code(
+            email=cuenta.email,
+            purpose=VerificationPurposes.EMAIL,
+            user=cuenta,
+        )
 
     @atomic
     @sensitive_variables()
     def persist(
         self,
-        consentimiento: EstadoConsentimiento,
         data: dict,
         estado: EstadoRudiUser,
-        politica: PoliticaPrivacidad,
     ) -> RudiUser:
         identificador: dict | None = data["identificador"]
 
@@ -159,14 +148,6 @@ class RudiUserCreateOperation[Get: DTO, Post: DTO](CreateOperation[Get, Post]):
             **data["persona"],
         )
 
-        ConsentimientoDatos.objects.create(
-            canal=self.canal,
-            estado=consentimiento,
-            otorgado_at=now(),
-            politica=politica,
-            user=user,
-        )
-
         if identificador is not None:
             IdentificadorUser.objects.create(
                 is_main=True,
@@ -188,6 +169,9 @@ class RudiInviteCreateOperation[Get: DTO, Post: DTO](
 ):
     __slots__ = ()
 
-    canal: ConsentimientoCanalTypes = ConsentimientoCanalTypes.PAPER
     origen: InputSourceTypes = InputSourceTypes.MODERN
-    proposito: VerificationPurposes = VerificationPurposes.INVITATION
+
+    @override
+    @sensitive_variables()
+    async def issue(self, cuenta: ApiUser) -> None:
+        await issue_codigo(proposito=VerificationPurposes.INVITATION, user=cuenta)

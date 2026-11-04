@@ -19,8 +19,6 @@ if TYPE_CHECKING:
 class EstadoRudiUser(RudiEstado, RequireMotivoFieldMixin, AllowInscripcionFieldMixin):
     allow_ingreso = BooleanField(db_default=False, default=False)
 
-    visible_reportes = BooleanField(db_default=True, default=True)
-
     class Meta(RudiEstado.Meta):  # ty: ignore[invalid-attribute-override]
         constraints: Sequence[CheckConstraint | UniqueConstraint] = (
             *RudiEstado.Meta.constraints,

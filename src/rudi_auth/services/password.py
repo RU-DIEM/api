@@ -23,10 +23,7 @@ async def request_reset(email: str) -> None:
     persona: RudiUser | None = (
         await RudiUser.objects
         .select_related("user")
-        .filter(
-            anonimizado_at__isnull=True,
-            user__email__iexact=email,
-        )
+        .filter(user__email__iexact=email)
         .afirst()
     )
 

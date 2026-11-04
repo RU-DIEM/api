@@ -77,7 +77,6 @@ UPDATE_MAIN_TRIGGER: Final[TriggerFunc] = TriggerFunc(
             FROM {RudiUser._meta.db_table}
             AS persona
             WHERE persona.id = NEW.user_id
-            AND persona.anonimizado_at IS NULL
         ) AND NOT EXISTS (
             SELECT 1
             FROM {{meta.db_table}}

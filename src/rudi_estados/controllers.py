@@ -7,7 +7,6 @@ from api_core.controllers.serializers import CustomPydanticFastSerializer
 from rudi_estados.filtersets import (
     EstadoActividadFilterSet,
     EstadoAsignacionMentorFilterSet,
-    EstadoConsentimientoFilterSet,
     EstadoConstanciaFilterSet,
     EstadoInscripcionFilterSet,
     EstadoParticipacionFilterSet,
@@ -17,7 +16,6 @@ from rudi_estados.filtersets import (
 from rudi_estados.models import (
     EstadoActividad,
     EstadoAsignacionMentor,
-    EstadoConsentimiento,
     EstadoConstancia,
     EstadoInscripcion,
     EstadoParticipacion,
@@ -29,8 +27,6 @@ from rudi_estados.schemas import (
     EstadoActividadGet,
     EstadoAsignacionMentorFilterAllQuery,
     EstadoAsignacionMentorGet,
-    EstadoConsentimientoFilterAllQuery,
-    EstadoConsentimientoGet,
     EstadoConstanciaFilterAllQuery,
     EstadoConstanciaGet,
     EstadoInscripcionFilterAllQuery,
@@ -100,31 +96,6 @@ class EstadoAsignacionMentorListAllController(
 
 
 ########################################################################################
-
-
-class EstadoConsentimientoDetailController(
-    ReadOnlyMixin,
-    ModelReadOnlyDetailController[
-        CustomPydanticFastSerializer,
-        EstadoConsentimiento,
-        EstadoConsentimientoGet,
-    ],
-):
-    pass
-
-
-class EstadoConsentimientoListAllController(
-    ReadOnlyMixin,
-    ModelListAllController[
-        CustomPydanticFastSerializer,
-        EstadoConsentimiento,
-        EstadoConsentimientoFilterSet,
-        EstadoConsentimientoFilterAllQuery,
-        EstadoConsentimientoGet,
-        list[EstadoConsentimientoGet],
-    ],
-):
-    pass
 
 
 ########################################################################################

@@ -2,7 +2,6 @@ from typing import TYPE_CHECKING
 
 from .actividad import EstadoActividad, TransicionEstadoActividad
 from .asignacion import EstadoAsignacionMentor
-from .consentimiento import EstadoConsentimiento
 from .constancia import EstadoConstancia
 from .inscripcion import EstadoInscripcion, TransicionEstadoInscripcion
 from .participacion import EstadoParticipacion, TransicionEstadoParticipacion
@@ -17,7 +16,6 @@ if TYPE_CHECKING:
 __all__: Sequence[str] = (
     "EstadoActividad",
     "EstadoAsignacionMentor",
-    "EstadoConsentimiento",
     "EstadoConstancia",
     "EstadoInscripcion",
     "EstadoParticipacion",

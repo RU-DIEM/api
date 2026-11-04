@@ -6,11 +6,10 @@ from django.views.decorators.debug import sensitive_variables
 from api_auth.enums import VerificationPurposes
 from api_auth.models import ApiUser
 from api_auth.services import account as api_account
+from api_auth.services.verification import issue_code
 from api_exceptions.errors import NotFoundError
 from rudi_auth.models import RudiUser
 from rudi_estados.models import EstadoRudiUser
-
-from .verificacion import issue_codigo
 
 ########################################################################################
 
@@ -55,7 +54,7 @@ def activate(user: ApiUser) -> None:
 
     Proving ownership of the address is what lets a persona in, so
     this runs after every verified code. Personas that already left
-    the initial state (suspended, anonymized, ...) are left alone,
+    the initial state (suspended, ...) are left alone,
     so a later re-verification can never undo an administrative
     decision. Accounts without a persona are not rudi's business.
 
@@ -108,8 +107,9 @@ async def resend_verification(email: str) -> None:
     """
     Send a new verification code to an address, if it still needs one.
 
-    Pending personas get rudi's message; any other account falls
-    through to the template's own flow. Nothing is reported back,
+    Pending personas are inactive until they verify, so their code is
+    issued directly; any other account falls through to the template's
+    own flow. Nothing is reported back,
     so the endpoint cannot be used to probe for registered addresses.
 
     Args:
@@ -121,7 +121,6 @@ async def resend_verification(email: str) -> None:
         await RudiUser.objects
         .select_related("user")
         .filter(
-            anonimizado_at__isnull=True,
             user__email__iexact=email,
             user__email_verified_at__isnull=True,
         )
@@ -132,7 +131,8 @@ async def resend_verification(email: str) -> None:
         await api_account.resend_verification(email)
         return
 
-    await issue_codigo(
-        proposito=VerificationPurposes.EMAIL,
+    await issue_code(
+        email=persona.user.email,  # ty: ignore[unresolved-attribute]
+        purpose=VerificationPurposes.EMAIL,
         user=persona.user,
     )

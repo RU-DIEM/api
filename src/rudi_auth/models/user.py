@@ -6,7 +6,6 @@ from django.db.models import (
     CharField,
     CheckConstraint,
     DateField,
-    DateTimeField,
     ForeignKey,
     Index,
     OneToOneField,
@@ -29,38 +28,6 @@ if TYPE_CHECKING:
 
 
 ########################################################################################
-
-ANON_TRIGGER: Final[str] = normalize_trigger("""
-BEGIN
-    IF OLD.anonimizado_at IS NOT NULL THEN
-        RAISE check_violation
-        USING
-            COLUMN = 'anonimizado_at',
-            MESSAGE = 'Una cuenta anonimizada no admite modificaciones.';
-    END IF;
-    RETURN NEW;
-END;
-""")
-
-ESTADO_TRIGGER: Final[str] = normalize_trigger(f"""
-DECLARE
-    is_terminal boolean;
-BEGIN
-    SELECT terminal
-    INTO is_terminal
-    FROM {EstadoRudiUser._meta.db_table}
-    WHERE id = NEW.estado_id;
-    IF is_terminal AND NEW.anonimizado_at IS NULL THEN
-        NEW.anonimizado_at = NOW();
-    ELSIF NOT is_terminal AND NEW.anonimizado_at IS NOT NULL THEN
-        RAISE check_violation
-        USING
-            COLUMN = 'estado_id',
-            MESSAGE = 'Una cuenta con marca de anonimización no admite un estado no terminal.';
-    END IF;
-    RETURN NEW;
-END;
-""")  # ruff: ignore[hardcoded-sql-expression, line-too-long, private-member-access]
 
 INGRESO_TRIGGER: Final[str] = normalize_trigger(f"""
 DECLARE
@@ -121,8 +88,6 @@ class RudiUser(ApiProtectedModel):
     etnia = CharField(db_default="", default="", max_length=20)
     talla = CharField(db_default="", default="", max_length=10)
 
-    anonimizado_at = DateTimeField(null=True)
-
     class Meta(ApiProtectedModel.Meta):  # ty: ignore[invalid-attribute-override]
         constraints: Sequence[CheckConstraint | UniqueConstraint] = (
             CheckConstraint(
@@ -166,18 +131,6 @@ class RudiUser(ApiProtectedModel):
             *ApiProtectedModel.Meta.triggers,
             ReadOnly(fields=["origen", "user"], name="trg_readonly_origen_user"),
             *estado_lifecycle_triggers(entidad="rudiuser", model=EstadoRudiUser),
-            Trigger(
-                name="trg_rudiuser_anonimizacion",
-                operation=Update,
-                when=Before,
-                func=ANON_TRIGGER,
-            ),
-            Trigger(
-                name="trg_rudiuser_estado",
-                operation=(Insert | Update),
-                when=Before,
-                func=ESTADO_TRIGGER,
-            ),
             Trigger(
                 name="trg_rudiuser_fechanacimiento",
                 operation=(Insert | Update),

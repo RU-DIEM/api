@@ -51,8 +51,6 @@ class RudiUserGet(RudiUserInlineGet):
     etnia: Etnias | Literal[""]
     talla: TallasCamisa | Literal[""]
 
-    anonimizado_at: datetime | None
-
 
 ########################################################################################
 

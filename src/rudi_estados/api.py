@@ -8,8 +8,6 @@ from rudi_estados.controllers import (
     EstadoActividadListAllController,
     EstadoAsignacionMentorDetailController,
     EstadoAsignacionMentorListAllController,
-    EstadoConsentimientoDetailController,
-    EstadoConsentimientoListAllController,
     EstadoConstanciaDetailController,
     EstadoConstanciaListAllController,
     EstadoInscripcionDetailController,
@@ -48,15 +46,6 @@ router: Final[Router] = Router(
         route_controller(
             ctrl=EstadoAsignacionMentorListAllController,
             endpoint="estados/asignacion-mentor/all",
-        ),
-        route_controller(
-            ctrl=EstadoConsentimientoDetailController,
-            endpoint="estados/consentimiento",
-            instance_param=("uuid", "id"),
-        ),
-        route_controller(
-            ctrl=EstadoConsentimientoListAllController,
-            endpoint="estados/consentimiento/all",
         ),
         route_controller(
             ctrl=EstadoConstanciaDetailController,

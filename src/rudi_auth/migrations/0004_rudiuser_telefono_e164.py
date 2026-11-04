@@ -26,12 +26,9 @@ def to_e164(value: str) -> str:
     return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
 
 
-# rewriting the phone is not a change of state or of profiles, and anonymized
-# personas still need theirs normalized for the new check to hold
-@ignore(
-    "rudiauth.RudiUser:trg_rudiuser_anonimizacion",
-    "rudiauth.RudiUser:trg_rudiuser_profile",
-)
+# rewriting the phone is not a change of profiles; `ignore` resolves its uris
+# against the current models, so only triggers that still exist can be named
+@ignore("rudiauth.RudiUser:trg_rudiuser_profile")
 def telefono_to_e164(
     apps: StateApps,
     schema_editor: BaseDatabaseSchemaEditor,

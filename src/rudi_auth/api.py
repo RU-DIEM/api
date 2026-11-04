@@ -4,23 +4,15 @@ from dmr.routing import Router
 
 from api_core.controllers.routers import route_controller
 from rudi_auth.controllers import (
-    AccesoDatoPersonalListController,
-    ConsentimientoDatosDetailController,
-    ConsentimientoRetiroController,
     EmailConfirmController,
     EmailResendController,
     IdentificadorUserDetailController,
     IdentificadorUserListController,
     InviteAcceptController,
-    MeConsentimientoController,
     MeDetailController,
     MeIdentificadoresController,
     PasswordConfirmController,
     PasswordResetController,
-    PoliticaPrivacidadDetailController,
-    PoliticaPrivacidadListAllController,
-    PoliticaPrivacidadListController,
-    PoliticaVigenteController,
     RudiInviteController,
     RudiRegisterController,
     RudiUserDetailController,
@@ -54,29 +46,9 @@ router: Final[Router] = Router(
         ),
         route_controller(ctrl=MeDetailController, endpoint="me"),
         route_controller(
-            ctrl=MeConsentimientoController,
-            endpoint="me/consentimiento",
-        ),
-        route_controller(
             ctrl=MeIdentificadoresController,
             endpoint="me/identificadores",
         ),
-        route_controller(
-            ctrl=PoliticaPrivacidadListController,
-            endpoint="politicas",
-            suffix="list",
-        ),
-        route_controller(
-            ctrl=PoliticaPrivacidadDetailController,
-            endpoint="politicas",
-            instance_param=("uuid", "id"),
-            suffix="detail",
-        ),
-        route_controller(
-            ctrl=PoliticaPrivacidadListAllController,
-            endpoint="politicas/all",
-        ),
-        route_controller(ctrl=PoliticaVigenteController, endpoint="politicas/vigente"),
         route_controller(
             ctrl=RudiUserListController,
             endpoint="usuarios",
@@ -89,27 +61,6 @@ router: Final[Router] = Router(
             suffix="detail",
         ),
         route_controller(ctrl=RudiUserListAllController, endpoint="usuarios/all"),
-        route_controller(
-            ctrl=ConsentimientoDatosDetailController,
-            endpoint="usuarios",
-            instance_param=("uuid", "user_id"),
-            suffix="consentimiento-detail",
-            tail="consentimiento",
-        ),
-        route_controller(
-            ctrl=ConsentimientoRetiroController,
-            endpoint="usuarios",
-            instance_param=("uuid", "user_id"),
-            suffix="consentimiento-retiro",
-            tail="consentimiento/retiro",
-        ),
-        route_controller(
-            ctrl=AccesoDatoPersonalListController,
-            endpoint="usuarios",
-            instance_param=("uuid", "user_id"),
-            suffix="accesos-list",
-            tail="accesos",
-        ),
         route_controller(
             ctrl=IdentificadorUserListController,
             endpoint="usuarios",

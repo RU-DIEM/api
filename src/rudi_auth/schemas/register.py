@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, StringConstraints
+from pydantic import StringConstraints
 from pydantic.json_schema import SkipJsonSchema
 
 from api_auth.enums import ApiUserTypes
@@ -11,20 +11,6 @@ from rudi_catalogos.enums import Etnias, Generos, TallasCamisa
 
 from .types import TelefonoNI
 from .user import RudiUserGet
-
-########################################################################################
-
-
-def check_accepted(value: bool) -> bool:  # ruff: ignore[boolean-type-hint-positional-argument]
-    if not value:
-        raise ValueError("Debe aceptar la política de privacidad para registrarse.")
-
-    return value
-
-
-########################################################################################
-
-type AceptaPolitica = Annotated[bool, AfterValidator(func=check_accepted)]
 
 ########################################################################################
 
@@ -60,8 +46,6 @@ class RudiIdentificadorWrite(DTO):
 
 class RudiRegisterPost(RudiPersonaWrite, ApiClientPost):
     group: ApiClientGroups = ApiUserTypes.CLIENT
-
-    acepta_politica: AceptaPolitica
 
     identificador: RudiIdentificadorWrite | None = None
 
