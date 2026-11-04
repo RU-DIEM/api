@@ -292,4 +292,3 @@ participación, orientada al rol de acompañamiento.
 El mentor registra observaciones sobre los equipos que acompañó y adjunta el
 enlace de evidencia de su acompañamiento. Estas observaciones son visibles para
 la administración y para el propio mentor, nunca para los demás participantes.
-

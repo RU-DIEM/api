@@ -25,12 +25,12 @@ viniera de una petición: el cierre de una ventana mueve `estado_id` y
 `sistema`. Un proceso que tuviera que repetir esas comprobaciones sería un
 segundo lugar donde la regla puede divergir.
 
-|              Proceso               |  Frecuencia  |        Origen        |     Función de servicio      |         Comando          |         Índice de apoyo          |
-| :--------------------------------: | :----------: | :------------------: | :--------------------------: | :----------------------: | :------------------------------: |
+|              Proceso               |  Frecuencia  |        Origen        |     Función de servicio      |          Comando          |         Índice de apoyo          |
+| :--------------------------------: | :----------: | :------------------: | :--------------------------: | :-----------------------: | :------------------------------: |
 | Transicionar actividades por fecha |    Diaria    | [`RF-A-17`][rf-a-17] |  `transicionar_actividades`  | `transicionaractividades` |     `idx_actividad_catalogo`     |
-|   Vencer propuestas de mentoría    |    Diaria    | [`RF-P-27`][rf-p-27] | `vencer_propuestas_mentoria` |    `vencerpropuestas`    | `idx_asignacionmentor_pendiente` |
-|     Cerrar indicadores anuales     | A pedido[^1] | [`RF-A-45`][rf-a-45] |       `cerrar_periodo`       |  `cerrarperiodo <anio>`  |   `unq_indicadorperiodo_corte`   |
-|   Limpiar la lista de revocación   |    Diaria    |       Template       |             n/a              |     `cleanblocklist`     |               n/a                |
+|   Vencer propuestas de mentoría    |    Diaria    | [`RF-P-27`][rf-p-27] | `vencer_propuestas_mentoria` |    `vencerpropuestas`     | `idx_asignacionmentor_pendiente` |
+|     Cerrar indicadores anuales     | A pedido[^1] | [`RF-A-45`][rf-a-45] |       `cerrar_periodo`       |  `cerrarperiodo <anio>`   |   `unq_indicadorperiodo_corte`   |
+|   Limpiar la lista de revocación   |    Diaria    |       Template       |             n/a              |     `cleanblocklist`      |               n/a                |
 
 [^1]:
     El cierre del año es una decisión de la Dirección, no una fecha. El
@@ -43,7 +43,7 @@ segundo lugar donde la regla puede divergir.
 | Validar participaciones al finalizar la actividad |      La validación es una afirmación de la DIEM; automatizarla vaciaría de sentido [`RN-07`][rn-07]       |
 |      Fusionar duplicados por similitud alta       |           [`RF-A-07`][rf-a-07] los propone; fusionarlos es irreversible y lo decide una persona           |
 |       Promover la lista de espera por reloj       | Un lugar se libera por una escritura (cancelar, ampliar el cupo); la promueve el trigger de esa escritura |
-|      Cerrar ventanas de inscripción por reloj     |  `trg_inscripcion_ventana_abierta` compara `inscripcion_cierra_at` al inscribir; no hay estado que mover  |
+|     Cerrar ventanas de inscripción por reloj      |  `trg_inscripcion_ventana_abierta` compara `inscripcion_cierra_at` al inscribir; no hay estado que mover  |
 |    Expirar enlaces de verificación o sesiones     |          El template compara el vencimiento al leer el código o el token; no hay nada que barrer          |
 
 [triggers]: triggers.md

@@ -254,15 +254,15 @@ la transacción, y `trg_<tabla>_transicion_valida` lo lee con `rudi_actor()`.
 Ocho dominios. La columna de atributos semánticos lista los booleanos propios de
 cada uno, que se suman a los de la forma base.
 
-|          Modelo          |  Transiciones   |                            Atributos semánticos                            |                         Reglas entre atributos                         |
-| :----------------------: | :-------------: | :------------------------------------------------------------------------: | :--------------------------------------------------------------------: |
-|     `EstadoRudiUser`     |       no        | `allow_ingreso`, `allow_inscripcion`, `require_motivo`                     |                 `allow_inscripcion` ⇒ `allow_ingreso`                  |
-|    `EstadoActividad`     |       sí        |             `public`, `allow_inscripcion`, `allow_validacion`              |    `allow_inscripcion` ⇒ `public`<br/>`allow_validacion` ⇒ `public`    |
-|   `EstadoInscripcion`    | sí (con origen) |                   `consume_cupo`, `allow_participacion`                    | `consume_cupo` ⊥ `terminal`<br/>`allow_participacion` ⇒ `consume_cupo` |
-|  `EstadoParticipacion`   |       sí        |               `efectiva`, `allow_puntos`, `allow_constancia`               |    `allow_puntos` ⇒ `efectiva`<br/>`allow_constancia` ⇒ `efectiva`     |
-| `EstadoAsignacionMentor` |       no        |                   `vigente`, `public`, `require_motivo`                    |                          `vigente` ⇒ `public`                          |
-|    `EstadoConstancia`    |       no        |                         `valid`, `require_motivo`                          |                          `valid` ⊥ `terminal`                          |
-|    `EstadoPropuesta`     |       sí        |                       `vigente`, `allow_portafolio`                        |                     `vigente` ⇒ `allow_portafolio`                     |
+|          Modelo          |  Transiciones   |                  Atributos semánticos                  |                         Reglas entre atributos                         |
+| :----------------------: | :-------------: | :----------------------------------------------------: | :--------------------------------------------------------------------: |
+|     `EstadoRudiUser`     |       no        | `allow_ingreso`, `allow_inscripcion`, `require_motivo` |                 `allow_inscripcion` ⇒ `allow_ingreso`                  |
+|    `EstadoActividad`     |       sí        |   `public`, `allow_inscripcion`, `allow_validacion`    |    `allow_inscripcion` ⇒ `public`<br/>`allow_validacion` ⇒ `public`    |
+|   `EstadoInscripcion`    | sí (con origen) |         `consume_cupo`, `allow_participacion`          | `consume_cupo` ⊥ `terminal`<br/>`allow_participacion` ⇒ `consume_cupo` |
+|  `EstadoParticipacion`   |       sí        |     `efectiva`, `allow_puntos`, `allow_constancia`     |    `allow_puntos` ⇒ `efectiva`<br/>`allow_constancia` ⇒ `efectiva`     |
+| `EstadoAsignacionMentor` |       no        |         `vigente`, `public`, `require_motivo`          |                          `vigente` ⇒ `public`                          |
+|    `EstadoConstancia`    |       no        |               `valid`, `require_motivo`                |                          `valid` ⊥ `terminal`                          |
+|    `EstadoPropuesta`     |       sí        |             `vigente`, `allow_portafolio`              |                     `vigente` ⇒ `allow_portafolio`                     |
 
 Cada regla entre atributos es un `CHECK` del catálogo (`⇒` implica, `⊥`
 excluye): un estado que cuenta para el portafolio sin estar vigente, o que
@@ -279,15 +279,15 @@ Los códigos que usan los servicios. Son semillas estructurales
 editar sus etiquetas y atributos o añadir otros. Las transiciones se siembran
 igual, por actor.
 
-|          Dominio           |                                                                      Estados                                                                       |
-| :------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------: |
-|     `estado_rudiuser`      |                 `pendiente_verificacion` (inicial), `verificada`, `activa`, `suspendida` (exige motivo)                                             |
-|     `estado_actividad`     |                                `borrador` (inicial), `publicada`, `en_curso`, `finalizada`, `cancelada` (terminal)                                 |
-|    `estado_inscripcion`    |            `pendiente` (inicial de `usuario`), `confirmada` (inicial de `sistema`), `en_espera`, `cancelada` y `rechazada` (terminales)            |
-|   `estado_participacion`   |                   `registrada` (inicial), `en_curso`, `finalizada` y `no_completo` (efectivas), `retirada`, `anulada` (terminal)                   |
-| `estado_asignacion_mentor` |               `propuesta` (inicial), `confirmada`, `declinada`, `finalizada`, `cancelada`, `vencida` (las cuatro últimas terminales)               |
-|    `estado_constancia`     |                                             `emitida` (inicial), `anulada`, `reemplazada` (terminales)                                             |
-|     `estado_propuesta`     |                `activa` (inicial), `en_pausa`, `finalizada`, `implementada`, `integrada`, `cerrada` (las cuatro últimas terminales)                |
+|          Dominio           |                                                           Estados                                                            |
+| :------------------------: | :--------------------------------------------------------------------------------------------------------------------------: |
+|     `estado_rudiuser`      |                   `pendiente_verificacion` (inicial), `verificada`, `activa`, `suspendida` (exige motivo)                    |
+|     `estado_actividad`     |                     `borrador` (inicial), `publicada`, `en_curso`, `finalizada`, `cancelada` (terminal)                      |
+|    `estado_inscripcion`    | `pendiente` (inicial de `usuario`), `confirmada` (inicial de `sistema`), `en_espera`, `cancelada` y `rechazada` (terminales) |
+|   `estado_participacion`   |        `registrada` (inicial), `en_curso`, `finalizada` y `no_completo` (efectivas), `retirada`, `anulada` (terminal)        |
+| `estado_asignacion_mentor` |    `propuesta` (inicial), `confirmada`, `declinada`, `finalizada`, `cancelada`, `vencida` (las cuatro últimas terminales)    |
+|    `estado_constancia`     |                                  `emitida` (inicial), `anulada`, `reemplazada` (terminales)                                  |
+|     `estado_propuesta`     |     `activa` (inicial), `en_pausa`, `finalizada`, `implementada`, `integrada`, `cerrada` (las cuatro últimas terminales)     |
 
 `verificada` y `activa` admiten el ingreso; solo `activa` admite inscribirse, y
 por eso exige al menos un perfil (`trg_rudiuser_profile`). Confirmar el correo

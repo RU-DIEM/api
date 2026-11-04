@@ -92,4 +92,3 @@ acompañamiento.
 El perfil no se autoasigna: la persona lo solicita y la DIEM lo confirma. Un
 mentor sin asignaciones confirmadas es un expediente disponible, no un
 acompañamiento en curso.
-

@@ -357,9 +357,9 @@ Solo crecen y ninguna es referenciada por otra tabla. Traen del template un
 historial por fecha. Una tabla de dominio de alto volumen llevaría su columna de
 retención indexada con [`BRIN`][pg-brin].
 
-|         Tabla          | Columna de retención | Índice |
-| :--------------------: | :------------------: | :----: |
-|   Tablas de eventos    |   `pgh_created_at`   | B-tree |
+|       Tabla       | Columna de retención | Índice |
+| :---------------: | :------------------: | :----: |
+| Tablas de eventos |   `pgh_created_at`   | B-tree |
 
 ### _¿Por qué BRIN y no B-tree?_
 

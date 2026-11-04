@@ -261,14 +261,14 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 
 ### Ciclo de vida, motivo y catálogo activo
 
-|             Trigger             |                                                            Tablas                                                             |
-| :-----------------------------: | :---------------------------------------------------------------------------------------------------------------------------: |
+|             Trigger             |                                                 Tablas                                                 |
+| :-----------------------------: | :----------------------------------------------------------------------------------------------------: |
 |   `trg_<tabla>_estado_activo`   | `rudiuser`, `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta` |
-|  `trg_<tabla>_estado_terminal`  |                                                        Las mismas siete                                                        |
-| `trg_<tabla>_transicion_valida` |                                   `actividad`, `inscripcion`, `participacion`, `propuesta`                                    |
-| `trg_<tabla>_estado_coherente`  |                  `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta`                   |
-|      `trg_<tabla>_motivo`       |                                                     7 tablas, ver arriba                                                      |
-|  `trg_<tabla>_catalogo_activo`  |                         `programa`, `actividad`, `participacion`, `reconocimiento`, `reglapuntuacion`                         |
+|  `trg_<tabla>_estado_terminal`  |                                            Las mismas siete                                            |
+| `trg_<tabla>_transicion_valida` |                        `actividad`, `inscripcion`, `participacion`, `propuesta`                        |
+| `trg_<tabla>_estado_coherente`  |       `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta`       |
+|      `trg_<tabla>_motivo`       |                                          7 tablas, ver arriba                                          |
+|  `trg_<tabla>_catalogo_activo`  |             `programa`, `actividad`, `participacion`, `reconocimiento`, `reglapuntuacion`              |
 
 ### Persona y perfiles
 

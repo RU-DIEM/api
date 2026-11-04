@@ -227,6 +227,9 @@ def mundo(db: None) -> Mundo:
         ),
         estados=seeded(),
         premio=TipoReconocimiento.objects.create(codigo="premio", etiqueta="Premio"),
-        rol=RolParticipacion.objects.create(codigo="participante", etiqueta="Rol"),
+        rol=RolParticipacion.objects.get_or_create(
+            codigo="participante",
+            defaults={"etiqueta": "Rol"},
+        ),
         tipo=TipoActividad.objects.create(codigo="hackathon", etiqueta="Hackathon"),
     )

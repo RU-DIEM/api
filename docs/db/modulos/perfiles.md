@@ -43,13 +43,13 @@ son de este módulo: son del subsistema de autenticación del template
 Por [`D-03`][d-03], cada persona es una fila de `ApiUser` y una de `RudiUser`,
 unidas 1:1.
 
-|                 Concepto                  |                                       Dónde vive                                        |
-| :---------------------------------------: | :-------------------------------------------------------------------------------------: |
-|    Correo, nombres, contraseña, login     |                                 `ApiUser` (`api_auth`)                                  |
-|      Verificación de correo, enlaces      | `VerificationCode` (`api_auth`), con propósitos `email`, `invitation`, `password_reset` |
-|             Roles y permisos              |                               Grupos y permisos de Django                               |
-|            Sesiones y bloqueo             |             JWT, lista de revocación y _throttling_ del template; sin tabla             |
-|      Estado, origen, demografía       |                                `RudiUser` (`rudi_auth`)                                 |
+|              Concepto              |                                       Dónde vive                                        |
+| :--------------------------------: | :-------------------------------------------------------------------------------------: |
+| Correo, nombres, contraseña, login |                                 `ApiUser` (`api_auth`)                                  |
+|  Verificación de correo, enlaces   | `VerificationCode` (`api_auth`), con propósitos `email`, `invitation`, `password_reset` |
+|          Roles y permisos          |                               Grupos y permisos de Django                               |
+|         Sesiones y bloqueo         |             JWT, lista de revocación y _throttling_ del template; sin tabla             |
+|     Estado, origen, demografía     |                                `RudiUser` (`rudi_auth`)                                 |
 
 `ApiUser.is_active` no se escribe a mano: lo sincroniza
 `trg_rudiuser_sync_active` con `estado_rudiuser.allow_ingreso`, de modo que
@@ -112,14 +112,14 @@ CHECK (telefono = '' OR telefono ~ '^\+[1-9]\d{1,14}$')
 
 ### Triggers
 
-|             Nombre             |            Evento             | Momento  | Nivel |                                           Regla                                            |        Origen        |
-| :----------------------------: | :---------------------------: | :------: | :---: | :----------------------------------------------------------------------------------------: | :------------------: |
-|   `trg_readonly_origen_user`   |  `UPDATE OF origen, user_id`  | `BEFORE` | `ROW` |                           El origen y la cuenta no cambian nunca                           |    [`D-08`][d-08]    |
-|  `trg_rudiuser_estado_activo`  |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |                            El estado asignado debe estar activo                            | [Familia][t-estado]  |
-| `trg_rudiuser_estado_terminal` | `UPDATE` con cambio de estado | `BEFORE` | `ROW` |                    Un estado terminal no vuelve a cambiar                     | [Familia][t-estado]  |
-| `trg_rudiuser_fechanacimiento` |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |                            Fecha entre 1930 y hace catorce años                            |  Defensa de captura  |
-|   `trg_rudiuser_sync_active`   |     `INSERT`<br/>`UPDATE`     | `AFTER`  | `ROW` |                     Copia `estado.allow_ingreso` a `ApiUser.is_active`                     | [`RF-P-05`][rf-p-05] |
-|     `trg_rudiuser_profile`     |      `UPDATE`, diferido       | `AFTER`  | `ROW` |            Un estado con `allow_inscripcion` exige al menos un perfil declarado            |   [`RN-03`][rn-03]   |
+|             Nombre             |            Evento             | Momento  | Nivel |                                Regla                                 |        Origen        |
+| :----------------------------: | :---------------------------: | :------: | :---: | :------------------------------------------------------------------: | :------------------: |
+|   `trg_readonly_origen_user`   |  `UPDATE OF origen, user_id`  | `BEFORE` | `ROW` |                El origen y la cuenta no cambian nunca                |    [`D-08`][d-08]    |
+|  `trg_rudiuser_estado_activo`  |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |                 El estado asignado debe estar activo                 | [Familia][t-estado]  |
+| `trg_rudiuser_estado_terminal` | `UPDATE` con cambio de estado | `BEFORE` | `ROW` |                Un estado terminal no vuelve a cambiar                | [Familia][t-estado]  |
+| `trg_rudiuser_fechanacimiento` |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |                 Fecha entre 1930 y hace catorce años                 |  Defensa de captura  |
+|   `trg_rudiuser_sync_active`   |     `INSERT`<br/>`UPDATE`     | `AFTER`  | `ROW` |          Copia `estado.allow_ingreso` a `ApiUser.is_active`          | [`RF-P-05`][rf-p-05] |
+|     `trg_rudiuser_profile`     |      `UPDATE`, diferido       | `AFTER`  | `ROW` | Un estado con `allow_inscripcion` exige al menos un perfil declarado |   [`RN-03`][rn-03]   |
 
 `trg_rudiuser_profile` se declara en `rudi_profiles` y se registra sobre
 `RudiUser` con `pgtrigger.register(...)`: conoce las tablas de perfil, que
@@ -201,7 +201,7 @@ CHECK (length(valor_normalizado) BETWEEN 4 AND 20)
 | :----------------------------------: | :-------------------: | :------: | :---: | :-----------------------------------------------------------------------------------------: | :------------------: |
 |    `trg_identificadoruser_regex`     | `INSERT`<br/>`UPDATE` | `BEFORE` | `ROW` | Si `valor` no cumple `tipo_identificador.regex`, anula la verificación en lugar de rechazar | [`RF-A-09`][rf-a-09] |
 |  `trg_identificadoruser_first_main`  |       `INSERT`        | `BEFORE` | `ROW` |                   El primer identificador de una persona es el principal                    |   [`RN-01`][rn-01]   |
-| `trg_identificadoruser_protect_main` |       `UPDATE`        | `AFTER`  | `ROW` |           Una persona no puede quedar sin identificador principal            |   [`RN-01`][rn-01]   |
+| `trg_identificadoruser_protect_main` |       `UPDATE`        | `AFTER`  | `ROW` |                   Una persona no puede quedar sin identificador principal                   |   [`RN-01`][rn-01]   |
 
 ### Notas de diseño
 
