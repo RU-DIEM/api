@@ -10,10 +10,16 @@ from api_core.filters import (
 )
 from api_core.filtersets import ApiFilterSet
 from rudi_estados.enums import InputSourceTypes
-from rudi_participacion.enums import AcompanamientoTypes, ParticipacionOrigenTypes
+from rudi_participacion.enums import (
+    AcompanamientoTypes,
+    EntregaEstadoTypes,
+    ParticipacionOrigenTypes,
+)
 from rudi_participacion.models import (
     AsignacionMentor,
+    Entrega,
     Equipo,
+    EquipoFase,
     EquipoMiembro,
     Inscripcion,
     Participacion,
@@ -139,3 +145,42 @@ class AsignacionMentorFilterSet(ApiFilterSet):
 
     class Meta(ApiFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
         model: type[Model] = AsignacionMentor
+
+
+########################################################################################
+
+
+class EquipoFaseFilterSet(ApiFilterSet):
+    actividad_id = UUIDFilter(field_name="fase__actividad__id")
+    equipo_id = UUIDFilter(field_name="equipo__id")
+    fase_id = UUIDFilter(field_name="fase__id")
+    mentor_id = UUIDFilter(field_name="equipo__mentores__mentor__id")
+
+    estado = LoweredFilter(field_name="estado__codigo")
+
+    abierta = BooleanFilter(field_name="cerrada_at", lookup_expr="isnull")
+
+    search = LoweredSearchFilter("equipo__nombre")
+
+    order = OrderingFilter(fields=("created_at", "equipo__nombre"))
+
+    class Meta(ApiFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
+        model: type[Model] = EquipoFase
+
+
+class EntregaFilterSet(ApiFilterSet):
+    entregable_id = UUIDFilter(field_name="entregable__id")
+    user_id = UUIDFilter(field_name="user__id")
+
+    estado = TypedLoweredFilter(enum=EntregaEstadoTypes)
+
+    dispensada = BooleanFilter(
+        exclude=True,
+        field_name="dispensada_at",
+        lookup_expr="isnull",
+    )
+
+    order = OrderingFilter(fields=("created_at", "entregable__orden", "fecha_entrega"))
+
+    class Meta(ApiFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
+        model: type[Model] = Entrega

@@ -198,7 +198,7 @@ def test_versiones_y_revision(mundo: Mundo) -> None:
     assert entrega.estado == EntregaEstadoTypes.ENTREGADO
 
     with rejected("El entregable ya tiene entregas; no se desactiva."):
-        ActividadEntregable.objects.filter(pk=entrega.entregable_id).update(
+        ActividadEntregable.objects.filter(pk=entrega.entregable_id).update(  # ty: ignore[unresolved-attribute]
             is_active=False,
         )
 
@@ -251,7 +251,7 @@ def test_puntos_por_fase(mundo: Mundo) -> None:
     actividad, pre, inc = cohorte(mundo)
     ana, beto, caro = (mundo.persona(n) for n in ("ana", "beto", "caro"))
     participaciones: dict[str, Participacion] = {
-        persona.user.username: mundo.participacion(actividad, persona)
+        persona.user.username: mundo.participacion(actividad, persona)  # ty: ignore[unresolved-attribute]
         for persona in (ana, beto)
     }
 

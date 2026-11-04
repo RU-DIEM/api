@@ -27,6 +27,7 @@ from rudi_estados.models import (
     TransicionEstadoEquipoFase,
 )
 from rudi_estados.triggers import estado_lifecycle_triggers, motivo_ambito_trigger
+from rudi_participacion.enums import EntregaEstadoTypes, EquipoFaseRevisionTypes
 
 from .equipo import Equipo, EquipoMiembro
 
@@ -266,6 +267,43 @@ class EquipoFase(ApiProtectedModel):
                 when=Before,
             ),
         )
+
+    @property
+    def vigentes(self) -> list:
+        return [
+            entrega
+            for entrega in self.entregas.all()  # ty: ignore[unresolved-attribute]
+            if entrega.entregable.is_active
+            and entrega.estado != EntregaEstadoTypes.NO_APLICA
+        ]
+
+    @property
+    def total(self) -> int:
+        return len(self.vigentes)
+
+    @property
+    def entregados(self) -> int:
+        return sum(e.estado != EntregaEstadoTypes.PENDIENTE for e in self.vigentes)
+
+    @property
+    def aprobados(self) -> int:
+        return sum(e.estado == EntregaEstadoTypes.APROBADO for e in self.vigentes)
+
+    @property
+    def revision(self) -> EquipoFaseRevisionTypes:
+        exigidas: list = [
+            e
+            for e in self.vigentes
+            if e.entregable.is_obligatorio and e.dispensada_at is None
+        ]
+
+        if all(e.estado == EntregaEstadoTypes.APROBADO for e in exigidas):
+            return EquipoFaseRevisionTypes.LISTA_DECISION
+
+        if all(e.estado != EntregaEstadoTypes.PENDIENTE for e in exigidas):
+            return EquipoFaseRevisionTypes.LISTA_REVISION
+
+        return EquipoFaseRevisionTypes.EN_PROGRESO
 
 
 ########################################################################################

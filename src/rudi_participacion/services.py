@@ -13,20 +13,27 @@ from django.utils.timezone import now
 from api_core.services.operations import ForeignKeyCreateOperation
 from api_exceptions.enums import RequestScopes
 from api_exceptions.errors import ForbiddenError, NotFoundError
-from rudi_actividades.models import Actividad
+from rudi_actividades.models import Actividad, ActividadFase
 from rudi_auth.services.persona import persona_de, puede
 from rudi_catalogos.models import Parametro
 from rudi_estados.enums import ActorTypes, InputSourceTypes
 from rudi_estados.services.catalogo import initial_estado_id, resolve_estado_id
 from rudi_estados.services.transicion import transicionar
+from rudi_participacion.enums import EntregaEstadoTypes, EntregaOrigenTypes
 from rudi_participacion.models import (
     AsignacionMentor,
+    Entrega,
+    EntregaVersion,
     Equipo,
+    EquipoFase,
+    EquipoFaseIntegrante,
     EquipoMiembro,
     Inscripcion,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from datetime import date
     from uuid import UUID
 
     from django.db.models import QuerySet
@@ -312,3 +319,346 @@ def vencer_propuestas_mentoria() -> int:
         vencidas += 1
 
     return vencidas
+
+
+########################################################################################
+# fases
+
+
+def siguiente_fase(actividad_id: UUID, orden: int | None) -> ActividadFase | None:
+    fases = ActividadFase.objects.filter(actividad_id=actividad_id, is_active=True)
+
+    if orden is not None:
+        fases = fases.filter(orden__gt=orden)
+
+    return fases.order_by("orden").first()
+
+
+def no_encontrado(campo: str, valor: object) -> NotFoundError:
+    return NotFoundError(field_errors={campo: str(valor)}).scoped(RequestScopes.BODY)
+
+
+@atomic
+def seleccionar_equipo(*, equipo_id: UUID, qs: QuerySet) -> EquipoFase:
+    equipo: Equipo | None = Equipo.objects.filter(pk=equipo_id).first()
+
+    if equipo is None:
+        raise no_encontrado("equipo_id", equipo_id)
+
+    fase: ActividadFase | None = siguiente_fase(equipo.actividad_id, None)  # ty: ignore[unresolved-attribute]
+
+    if fase is None:
+        raise no_encontrado("equipo_id", equipo_id)
+
+    nueva: EquipoFase = EquipoFase.objects.create(
+        equipo=equipo,
+        estado_id=initial_estado_id("equipo_fase"),
+        fase=fase,
+    )
+
+    return qs.get(pk=nueva.pk)
+
+
+def mover_fase(
+    *,
+    codigo: str,
+    equipo_fase_id: UUID,
+    qs: QuerySet,
+    **cambios: object,
+) -> EquipoFase:
+    return transicionar(
+        actor=ActorTypes.ADMIN,
+        codigo=codigo,
+        entidad="equipo_fase",
+        pk=equipo_fase_id,
+        qs=qs,
+        **cambios,
+    )
+
+
+@atomic
+def solicitar_completar(
+    *,
+    equipo_fase_id: UUID,
+    observacion: str,
+    plazo: date,
+    qs: QuerySet,
+) -> EquipoFase:
+    actual: EquipoFase | None = (
+        EquipoFase.objects.select_related("estado").filter(pk=equipo_fase_id).first()
+    )
+
+    if actual is None:
+        raise no_encontrado("equipo_fase_id", equipo_fase_id)
+
+    if actual.estado.codigo == "revision_manual":  # ty: ignore[unresolved-attribute]
+        return mover_fase(
+            codigo="en_curso",
+            equipo_fase_id=equipo_fase_id,
+            observacion=observacion,
+            plazo=plazo,
+            qs=qs,
+        )
+
+    EquipoFase.objects.filter(pk=equipo_fase_id).update(
+        observacion=observacion,
+        plazo=plazo,
+    )
+
+    return qs.get(pk=equipo_fase_id)
+
+
+@atomic
+def no_continua(
+    *,
+    cuenta: ApiUser,
+    equipo_fase_id: UUID,
+    motivo_descripcion: str,
+    motivo_id: UUID,
+    qs: QuerySet,
+) -> EquipoFase:
+    cerrada: EquipoFase = mover_fase(
+        codigo="no_continua",
+        decidida_at=now(),
+        decidida_por=cuenta,
+        equipo_fase_id=equipo_fase_id,
+        motivo_descripcion=motivo_descripcion,
+        motivo_id=motivo_id,
+        qs=qs,
+    )
+
+    Equipo.objects.filter(pk=cerrada.equipo_id, congelado_at__isnull=True).update(  # ty: ignore[unresolved-attribute]
+        congelado_at=now(),
+    )
+
+    for asignacion in AsignacionMentor.objects.filter(
+        equipo_id=cerrada.equipo_id,  # ty: ignore[unresolved-attribute]
+        estado__terminal=False,
+    ).values_list("pk", flat=True):
+        transicionar(
+            actor=ActorTypes.ADMIN,
+            codigo="finalizada",
+            entidad="asignacion_mentor",
+            pk=asignacion,
+            qs=AsignacionMentor.objects.all(),
+        )
+
+    return qs.get(pk=cerrada.pk)
+
+
+@atomic
+def decidir_fase(  # ruff: ignore[too-many-arguments]
+    *,
+    condiciones: str = "",
+    condiciones_vencen: date | None = None,
+    cuenta: ApiUser,
+    dispensadas: Sequence[UUID] = (),
+    equipo_fase_id: UUID,
+    excepcion: bool,
+    integrantes: Sequence[tuple[UUID, bool]],
+    motivo_descripcion: str = "",
+    motivo_id: UUID | None = None,
+    observacion: str,
+    qs: QuerySet,
+) -> EquipoFase:
+    actual: EquipoFase | None = (
+        EquipoFase.objects.select_related("fase").filter(pk=equipo_fase_id).first()
+    )
+
+    if actual is None:
+        raise no_encontrado("equipo_fase_id", equipo_fase_id)
+
+    EquipoFaseIntegrante.objects.bulk_create(
+        EquipoFaseIntegrante(equipo_fase=actual, participo=participo, user_id=user_id)
+        for user_id, participo in integrantes
+    )
+
+    if excepcion:
+        Entrega.objects.filter(
+            dispensada_at__isnull=True,
+            equipo_fase=actual,
+            pk__in=dispensadas,
+        ).update(dispensada_at=now())
+
+    cambios: dict = {
+        "decidida_at": now(),
+        "decidida_por": cuenta,
+        "observacion": observacion,
+    }
+
+    if excepcion:
+        cambios |= {
+            "condiciones": condiciones,
+            "condiciones_vencen": condiciones_vencen,
+            "motivo_descripcion": motivo_descripcion,
+            "motivo_id": motivo_id,
+        }
+
+    aprobada: EquipoFase = mover_fase(
+        codigo=("aprobada_excepcion" if excepcion else "aprobada"),
+        equipo_fase_id=equipo_fase_id,
+        qs=qs,
+        **cambios,
+    )
+
+    siguiente: ActividadFase | None = siguiente_fase(
+        actual.fase.actividad_id,  # ty: ignore[unresolved-attribute]
+        actual.fase.orden,  # ty: ignore[unresolved-attribute]
+    )
+
+    if siguiente is not None:
+        EquipoFase.objects.create(
+            equipo_id=actual.equipo_id,  # ty: ignore[unresolved-attribute]
+            estado_id=initial_estado_id("equipo_fase"),
+            fase=siguiente,
+        )
+
+    return aprobada
+
+
+def observar_fase(
+    *,
+    cuenta: ApiUser,
+    equipo_fase_id: UUID,
+    observacion: str,
+    qs: QuerySet,
+) -> EquipoFase:
+    if not es_mentor_de(cuenta, equipo_fase_id) and not puede(
+        cuenta,
+        "rudiparticipacion.change_equipofase",
+    ):
+        raise ForbiddenError
+
+    if not EquipoFase.objects.filter(pk=equipo_fase_id).update(
+        mentor_observo_at=now(),
+        observacion_mentor=observacion,
+    ):
+        raise no_encontrado("equipo_fase_id", equipo_fase_id)
+
+    return qs.get(pk=equipo_fase_id)
+
+
+########################################################################################
+# entregas
+
+
+def es_mentor_de(cuenta: ApiUser, equipo_fase_id: UUID) -> bool:
+    return AsignacionMentor.objects.filter(
+        equipo__fases__pk=equipo_fase_id,
+        estado__vigente=True,
+        mentor__user__user=cuenta,
+    ).exists()
+
+
+def es_responsable_de(cuenta: ApiUser, entrega: Entrega) -> bool:
+    miembros = EquipoMiembro.objects.filter(
+        equipo_id=entrega.equipo_fase.equipo_id,  # ty: ignore[unresolved-attribute]
+        retirado_at__isnull=True,
+        user__user=cuenta,
+    )
+
+    if entrega.user_id is not None:  # ty: ignore[unresolved-attribute]
+        miembros = miembros.filter(user_id=entrega.user_id)  # ty: ignore[unresolved-attribute]
+
+    return miembros.exists()
+
+
+@atomic
+def registrar_version(  # ruff: ignore[too-many-arguments]
+    *,
+    cuenta: ApiUser,
+    enlace: str,
+    entrega_id: UUID,
+    fecha_recepcion: date | None = None,
+    observacion: str = "",
+    origen: EntregaOrigenTypes,
+    propia: bool,
+    qs: QuerySet,
+) -> Entrega:
+    entrega: Entrega | None = (
+        Entrega.objects.select_related("equipo_fase").filter(pk=entrega_id).first()
+    )
+
+    if entrega is None:
+        raise no_encontrado("entrega_id", entrega_id)
+
+    if propia and not es_responsable_de(cuenta, entrega):
+        raise ForbiddenError
+
+    EntregaVersion.objects.create(
+        enlace=enlace,
+        entrega=entrega,
+        fecha_recepcion=(fecha_recepcion or now().date()),
+        observacion=observacion,
+        origen=(EntregaOrigenTypes.AUTOSERVICIO if propia else origen),
+        registrada_por=cuenta,
+    )
+
+    return qs.get(pk=entrega_id)
+
+
+def ultima_version(entrega_id: UUID) -> EntregaVersion:
+    version: EntregaVersion | None = (
+        EntregaVersion.objects
+        .select_related("entrega__equipo_fase")
+        .filter(entrega_id=entrega_id)
+        .order_by("-numero")
+        .first()
+    )
+
+    if version is None:
+        raise no_encontrado("entrega_id", entrega_id)
+
+    return version
+
+
+@atomic
+def revisar_version(
+    *,
+    cuenta: ApiUser,
+    entrega_id: UUID,
+    observacion: str,
+    qs: QuerySet,
+    revision: str,
+) -> Entrega:
+    version: EntregaVersion = ultima_version(entrega_id)
+
+    EntregaVersion.objects.filter(pk=version.pk).update(
+        observacion_revision=observacion,
+        revisada_at=now(),
+        revisada_por=cuenta,
+        revision=revision,
+    )
+
+    return qs.get(pk=entrega_id)
+
+
+@atomic
+def observar_version(
+    *,
+    cuenta: ApiUser,
+    entrega_id: UUID,
+    observacion: str,
+    qs: QuerySet,
+) -> Entrega:
+    version: EntregaVersion = ultima_version(entrega_id)
+
+    if not es_mentor_de(cuenta, version.entrega.equipo_fase_id) and not puede(  # ty: ignore[unresolved-attribute]
+        cuenta,
+        "rudiparticipacion.change_entregaversion",
+    ):
+        raise ForbiddenError
+
+    EntregaVersion.objects.filter(pk=version.pk).update(observacion_mentor=observacion)
+
+    return qs.get(pk=entrega_id)
+
+
+def marcar_no_aplica(*, entrega_id: UUID, justificacion: str, qs: QuerySet) -> Entrega:
+    if not Entrega.objects.filter(pk=entrega_id).update(
+        estado=EntregaEstadoTypes.NO_APLICA,
+        justificacion=justificacion,
+    ):
+        raise no_encontrado("entrega_id", entrega_id)
+
+    return qs.get(pk=entrega_id)

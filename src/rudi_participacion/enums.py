@@ -45,3 +45,9 @@ class EntregaRevisionTypes(TextChoices):
     APROBADO = "aprobado", "Aprobado"
     CORRECCION = "correccion", "Requiere corrección"
     NO_APROBADO = "no_aprobado", "No aprobado"
+
+
+class EquipoFaseRevisionTypes(TextChoices):
+    EN_PROGRESO = "en_progreso", "En progreso"
+    LISTA_DECISION = "listo_para_decision", "Listo para decisión"
+    LISTA_REVISION = "listo_para_revision", "Listo para revisión"

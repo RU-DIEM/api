@@ -12,9 +12,11 @@ from api_core.controllers.models import (
     ModelListAllController,
     ModelListController,
     ModelReadOnlyDetailController,
+    ModelReadOnlyListController,
     ModelReadUpdateDetailController,
     ScopedDetailController,
     ScopedListController,
+    ScopedReadOnlyListController,
 )
 from api_core.controllers.serializers import CustomPydanticFastSerializer
 from api_core.schemas.factories import build_scoped_path
@@ -24,12 +26,16 @@ from api_core.services.operations import (
     ForeignKeyUpdateOperation,
     UpdateOperation,
 )
+from rudi_auth.controllers.me import SelfScopedMixin
 from rudi_auth.services.persona import persona_de
 from rudi_core.services import ejecutar
 from rudi_estados.enums import ActorTypes, InputSourceTypes
 from rudi_estados.services.transicion import transicionar
+from rudi_participacion.enums import EntregaOrigenTypes
 from rudi_participacion.filtersets import (
     AsignacionMentorFilterSet,
+    EntregaFilterSet,
+    EquipoFaseFilterSet,
     EquipoFilterSet,
     EquipoMiembroFilterSet,
     InscripcionFilterSet,
@@ -38,7 +44,9 @@ from rudi_participacion.filtersets import (
 )
 from rudi_participacion.models import (
     AsignacionMentor,
+    Entrega,
     Equipo,
+    EquipoFase,
     EquipoMiembro,
     Inscripcion,
     Participacion,
@@ -52,6 +60,14 @@ from rudi_participacion.schemas import (
     AsignacionMentorPatch,
     AsignacionMentorPost,
     AsignacionMentorPut,
+    DecidirFasePost,
+    EntregaFilterQuery,
+    EntregaGet,
+    EquipoAccionPost,
+    EquipoFaseAccionPost,
+    EquipoFaseFilterQuery,
+    EquipoFaseGet,
+    EquipoFaseMotivoPost,
     EquipoFilterAllQuery,
     EquipoFilterQuery,
     EquipoGet,
@@ -69,6 +85,10 @@ from rudi_participacion.schemas import (
     InscripcionFilterQuery,
     InscripcionGet,
     InscripcionPost,
+    MiEntregaPost,
+    NoAplicaEntregaPost,
+    ObservarEntregaPost,
+    ObservarFasePost,
     ParticipacionAnularPost,
     ParticipacionFilterQuery,
     ParticipacionGet,
@@ -76,11 +96,15 @@ from rudi_participacion.schemas import (
     ParticipacionPost,
     ParticipacionPut,
     ParticipacionValidarPost,
+    PausarFasePost,
     ReconocimientoFilterQuery,
     ReconocimientoGet,
     ReconocimientoPatch,
     ReconocimientoPost,
     ReconocimientoPut,
+    RegistrarEntregaPost,
+    RevisarEntregaPost,
+    SolicitarCompletarPost,
     UnirmeEquipoPost,
 )
 from rudi_participacion.services import (
@@ -88,8 +112,18 @@ from rudi_participacion.services import (
     ParticipacionCreateOperation,
     cerrar_inscripcion,
     crear_equipo,
+    decidir_fase,
     inscribir,
+    marcar_no_aplica,
+    mover_fase,
+    no_continua,
+    observar_fase,
+    observar_version,
+    registrar_version,
     responder_mentoria,
+    revisar_version,
+    seleccionar_equipo,
+    solicitar_completar,
     unirse_a_equipo,
 )
 
@@ -432,6 +466,284 @@ class EquipoMiembroListController(
     ],
 ):
     parent_field: ClassVar[str] = "equipo"
+
+
+########################################################################################
+# fases de los equipos
+
+
+class EquipoFaseDetailController(
+    OpenReadMixin,
+    ModelReadOnlyDetailController[
+        CustomPydanticFastSerializer,
+        EquipoFase,
+        EquipoFaseGet,
+    ],
+):
+    pass
+
+
+class EquipoFaseListController(
+    OpenReadMixin,
+    ModelReadOnlyListController[
+        CustomPydanticFastSerializer,
+        EquipoFase,
+        EquipoFaseFilterSet,
+        EquipoFaseFilterQuery,
+        EquipoFaseGet,
+        Paginated[EquipoFaseGet],
+    ],
+):
+    pass
+
+
+class EquipoFaseAccionController(
+    ModelController[CustomPydanticFastSerializer, EquipoFase, EquipoFaseGet],
+):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = ADMIN_PERMISSIONS
+
+
+class SeleccionarEquipoController(EquipoFaseAccionController):
+    async def post(self, parsed_body: Body[EquipoAccionPost]) -> EquipoFaseGet:
+        seleccionada: EquipoFase = await ejecutar(
+            seleccionar_equipo,
+            equipo_id=parsed_body.equipo_id,
+            qs=self.qs,
+        )
+
+        return self.mapper(seleccionada, self.schema)
+
+
+class SolicitarCompletarController(EquipoFaseAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[SolicitarCompletarPost]) -> EquipoFaseGet:
+        actual: EquipoFase = await ejecutar(
+            solicitar_completar,
+            equipo_fase_id=parsed_body.equipo_fase_id,
+            observacion=parsed_body.observacion,
+            plazo=parsed_body.plazo,
+            qs=self.qs,
+        )
+
+        return self.mapper(actual, self.schema)
+
+
+class RevisionManualController(EquipoFaseAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[EquipoFaseAccionPost]) -> EquipoFaseGet:
+        actual: EquipoFase = await ejecutar(
+            mover_fase,
+            codigo="revision_manual",
+            equipo_fase_id=parsed_body.equipo_fase_id,
+            qs=self.qs,
+        )
+
+        return self.mapper(actual, self.schema)
+
+
+class PausarFaseController(EquipoFaseAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[PausarFasePost]) -> EquipoFaseGet:
+        actual: EquipoFase = await ejecutar(
+            mover_fase,
+            codigo="en_pausa",
+            equipo_fase_id=parsed_body.equipo_fase_id,
+            motivo_descripcion=parsed_body.motivo_descripcion,
+            motivo_id=parsed_body.motivo_id,
+            qs=self.qs,
+            revision_el=parsed_body.revision_el,
+        )
+
+        return self.mapper(actual, self.schema)
+
+
+class ReanudarFaseController(EquipoFaseAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[EquipoFaseAccionPost]) -> EquipoFaseGet:
+        actual: EquipoFase = await ejecutar(
+            mover_fase,
+            codigo="en_curso",
+            equipo_fase_id=parsed_body.equipo_fase_id,
+            qs=self.qs,
+            revision_el=None,
+        )
+
+        return self.mapper(actual, self.schema)
+
+
+class DecidirFaseController(EquipoFaseAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[DecidirFasePost]) -> EquipoFaseGet:
+        decidida: EquipoFase = await ejecutar(
+            decidir_fase,
+            condiciones=parsed_body.condiciones,
+            condiciones_vencen=parsed_body.condiciones_vencen,
+            cuenta=self.request.user,
+            dispensadas=parsed_body.dispensadas,
+            equipo_fase_id=parsed_body.equipo_fase_id,
+            excepcion=parsed_body.excepcion,
+            integrantes=[(i.user_id, i.participo) for i in parsed_body.integrantes],
+            motivo_descripcion=parsed_body.motivo_descripcion,
+            motivo_id=parsed_body.motivo_id,
+            observacion=parsed_body.observacion,
+            qs=self.qs,
+        )
+
+        return self.mapper(decidida, self.schema)
+
+
+class NoContinuaController(EquipoFaseAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[EquipoFaseMotivoPost]) -> EquipoFaseGet:
+        cerrada: EquipoFase = await ejecutar(
+            no_continua,
+            cuenta=self.request.user,
+            equipo_fase_id=parsed_body.equipo_fase_id,
+            motivo_descripcion=parsed_body.motivo_descripcion,
+            motivo_id=parsed_body.motivo_id,
+            qs=self.qs,
+        )
+
+        return self.mapper(cerrada, self.schema)
+
+
+class ObservarFaseController(EquipoFaseAccionController):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = OPEN_PERMISSIONS
+
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[ObservarFasePost]) -> EquipoFaseGet:
+        actual: EquipoFase = await ejecutar(
+            observar_fase,
+            cuenta=self.request.user,
+            equipo_fase_id=parsed_body.equipo_fase_id,
+            observacion=parsed_body.observacion,
+            qs=self.qs,
+        )
+
+        return self.mapper(actual, self.schema)
+
+
+########################################################################################
+# entregas
+
+
+class EntregaListController(
+    OpenReadMixin,
+    ScopedReadOnlyListController[
+        CustomPydanticFastSerializer,
+        Entrega,
+        EntregaFilterSet,
+        EntregaFilterQuery,
+        EntregaGet,
+        Paginated[EntregaGet],
+    ],
+):
+    parent_field: ClassVar[str] = "equipo_fase"
+
+
+class MisEntregasController(
+    SelfScopedMixin,
+    ModelReadOnlyListController[
+        CustomPydanticFastSerializer,
+        Entrega,
+        EntregaFilterSet,
+        EntregaFilterQuery,
+        EntregaGet,
+        Paginated[EntregaGet],
+    ],
+):
+    namespace = "mis"
+
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {HTTPMethod.GET: ()}
+
+    self_field: ClassVar[str] = "equipo_fase__equipo__miembros__user__user"
+
+
+class EntregaAccionController(
+    ModelController[CustomPydanticFastSerializer, Entrega, EntregaGet],
+):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = ADMIN_PERMISSIONS
+
+
+class RegistrarEntregaController(EntregaAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[RegistrarEntregaPost]) -> EntregaGet:
+        entrega: Entrega = await ejecutar(
+            registrar_version,
+            cuenta=self.request.user,
+            enlace=parsed_body.enlace,
+            entrega_id=parsed_body.entrega_id,
+            fecha_recepcion=parsed_body.fecha_recepcion,
+            observacion=parsed_body.observacion,
+            origen=parsed_body.origen,
+            propia=False,
+            qs=self.qs,
+        )
+
+        return self.mapper(entrega, self.schema)
+
+
+class EntregarController(EntregaAccionController):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = OPEN_PERMISSIONS
+
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[MiEntregaPost]) -> EntregaGet:
+        entrega: Entrega = await ejecutar(
+            registrar_version,
+            cuenta=self.request.user,
+            enlace=parsed_body.enlace,
+            entrega_id=parsed_body.entrega_id,
+            observacion=parsed_body.observacion,
+            origen=EntregaOrigenTypes.AUTOSERVICIO,
+            propia=True,
+            qs=self.qs,
+        )
+
+        return self.mapper(entrega, self.schema)
+
+
+class RevisarEntregaController(EntregaAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[RevisarEntregaPost]) -> EntregaGet:
+        entrega: Entrega = await ejecutar(
+            revisar_version,
+            cuenta=self.request.user,
+            entrega_id=parsed_body.entrega_id,
+            observacion=parsed_body.observacion,
+            qs=self.qs,
+            revision=parsed_body.revision,
+        )
+
+        return self.mapper(entrega, self.schema)
+
+
+class ObservarEntregaController(EntregaAccionController):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = OPEN_PERMISSIONS
+
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[ObservarEntregaPost]) -> EntregaGet:
+        entrega: Entrega = await ejecutar(
+            observar_version,
+            cuenta=self.request.user,
+            entrega_id=parsed_body.entrega_id,
+            observacion=parsed_body.observacion,
+            qs=self.qs,
+        )
+
+        return self.mapper(entrega, self.schema)
+
+
+class NoAplicaEntregaController(EntregaAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[NoAplicaEntregaPost]) -> EntregaGet:
+        entrega: Entrega = await ejecutar(
+            marcar_no_aplica,
+            entrega_id=parsed_body.entrega_id,
+            justificacion=parsed_body.justificacion,
+            qs=self.qs,
+        )
+
+        return self.mapper(entrega, self.schema)
 
 
 ########################################################################################

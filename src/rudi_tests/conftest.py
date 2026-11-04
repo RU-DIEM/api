@@ -6,6 +6,7 @@ import pytest
 # the template's (database settings, autouse setup, accounts) explicitly
 from api_tests.conftest import *  # ruff: ignore[undefined-local-with-import-star]
 from rudi_estados.models import EstadoRudiUser
+from rudi_tests.test_db.conftest import mundo  # ruff: ignore[unused-import]
 
 ########################################################################################
 
