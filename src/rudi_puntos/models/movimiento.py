@@ -22,8 +22,8 @@ from rudi_auth.models import RudiUser
 from rudi_catalogos.enums import MotivoAmbitoTypes
 from rudi_catalogos.models import Motivo
 from rudi_estados.triggers import motivo_ambito_trigger
-from rudi_participacion.models import Participacion
-from rudi_puntos.enums import MovimientoOrigenTypes
+from rudi_participacion.models import EquipoFase, Participacion
+from rudi_puntos.enums import MovimientoOrigenTypes, PuntoEventoTypes
 
 from .regla import ReglaPuntuacion
 
@@ -131,6 +131,15 @@ class MovimientoPunto(ApiProtectedModel):
         to=ReglaPuntuacion,
     )
 
+    equipo_fase = ForeignKey(
+        null=True,
+        on_delete=RESTRICT,
+        related_name="movimientos",
+        to=EquipoFase,
+    )
+
+    evento = CharField(db_default="", default="", max_length=20)
+
     puntos = SmallIntegerField()
 
     origen = CharField(max_length=20)
@@ -165,6 +174,31 @@ class MovimientoPunto(ApiProtectedModel):
             CheckConstraint(
                 condition=Q(origen__in=MovimientoOrigenTypes.values),
                 name="chk_%(class)s_origen",
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(
+                        origen=MovimientoOrigenTypes.AUTO,
+                        evento__in=PuntoEventoTypes.values,
+                    )
+                    | (~Q(origen=MovimientoOrigenTypes.AUTO) & Q(evento=""))
+                ),
+                name="chk_%(class)s_evento",
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(equipo_fase__isnull=True) | ~Q(evento=PuntoEventoTypes.VALIDACION)
+                )
+                & (
+                    Q(equipo_fase__isnull=False)
+                    | ~Q(
+                        evento__in=(
+                            PuntoEventoTypes.CULMINACION,
+                            PuntoEventoTypes.INGRESO_FASE,
+                        ),
+                    )
+                ),
+                name="chk_%(class)s_equipo_fase",
             ),
             CheckConstraint(
                 condition=~Q(puntos=0),
@@ -211,8 +245,9 @@ class MovimientoPunto(ApiProtectedModel):
             ),
             UniqueConstraint(
                 condition=Q(origen=MovimientoOrigenTypes.AUTO),
-                fields=["participacion"],
+                fields=["participacion", "evento", "equipo_fase"],
                 name="unq_%(class)s_automatico",
+                nulls_distinct=False,
             ),
         )
 

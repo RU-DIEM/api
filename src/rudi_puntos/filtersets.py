@@ -9,7 +9,7 @@ from api_core.filters import (
     TypedLoweredFilter,
 )
 from api_core.filtersets import ApiFilterSet, ApiSoftDeleteFilterSet
-from rudi_puntos.enums import MovimientoOrigenTypes
+from rudi_puntos.enums import MovimientoOrigenTypes, PuntoEventoTypes
 from rudi_puntos.models import MovimientoPunto, ReglaPuntuacion
 
 if TYPE_CHECKING:
@@ -25,6 +25,9 @@ class ReglaPuntuacionFilterSet(ApiSoftDeleteFilterSet):
     programa_id = UUIDFilter(field_name="programa__id")
     rol = LoweredFilter(field_name="rol__codigo")
 
+    evento = TypedLoweredFilter(enum=PuntoEventoTypes)
+    fase_orden = IntFilter()
+
     search = LoweredSearchFilter("codigo", "etiqueta")
 
     order = OrderingFilter(fields=("codigo", "created_at", "especificidad", "puntos"))
@@ -39,7 +42,9 @@ class ReglaPuntuacionFilterSet(ApiSoftDeleteFilterSet):
 class MovimientoPuntoFilterSet(ApiFilterSet):
     user_id = UUIDFilter(field_name="user__id")
     participacion_id = UUIDFilter(field_name="participacion__id")
+    equipo_fase_id = UUIDFilter(field_name="equipo_fase__id")
 
+    evento = TypedLoweredFilter(enum=PuntoEventoTypes)
     origen = TypedLoweredFilter(enum=MovimientoOrigenTypes)
     anio = IntFilter()
 

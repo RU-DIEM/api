@@ -11,7 +11,7 @@ from api_core.schemas.factories import (
     build_put_schema,
 )
 from api_core.schemas.filters import PaginatedFilterQuery, UnpaginatedFilterQuery
-from api_core.schemas.get import BaseGet, IsoDate, RelatedId
+from api_core.schemas.get import BaseGet, IsoDate, LaxEnum, RelatedId
 from rudi_actividades.schemas import ProgramaInlineGet
 from rudi_auth.schemas.user import RudiUserInlineGet
 from rudi_catalogos.schemas.actividad import TipoActividadInlineGet
@@ -21,7 +21,7 @@ from rudi_catalogos.schemas.reconocimiento import TipoReconocimientoInlineGet
 from rudi_catalogos.schemas.rol import RolParticipacionInlineGet
 from rudi_core.types import Anio, Puntos, SinNul
 from rudi_estados.schemas import EstadoParticipacionGet
-from rudi_puntos.enums import MovimientoOrigenTypes
+from rudi_puntos.enums import MovimientoOrigenTypes, PuntoEventoTypes
 from rudi_puntos.filtersets import MovimientoPuntoFilterSet, ReglaPuntuacionFilterSet
 
 ########################################################################################
@@ -70,6 +70,9 @@ class ReglaPuntuacionGet(BaseGet):
     estado_participacion: EstadoParticipacionGet | None
     tipo_reconocimiento: TipoReconocimientoInlineGet | None
 
+    evento: PuntoEventoTypes
+    fase_orden: int | None
+
     puntos: int
     especificidad: int
     vigencia: VigenciaGet
@@ -85,6 +88,9 @@ class ReglaPuntuacionWrite(DTO):
     rol: RelatedId | None = None
     estado_participacion: RelatedId | None = None
     tipo_reconocimiento: RelatedId | None = None
+
+    evento: LaxEnum[PuntoEventoTypes] = PuntoEventoTypes.VALIDACION
+    fase_orden: Annotated[int, Field(ge=1, le=100)] | None = None
 
     puntos: Puntos
     vigencia: Vigencia
@@ -103,6 +109,9 @@ class MovimientoPuntoGet(BaseGet):
     user: RudiUserInlineGet
     participacion_id: UUID | None
     regla_id: UUID | None
+    equipo_fase_id: UUID | None
+
+    evento: str
 
     puntos: int
     origen: MovimientoOrigenTypes

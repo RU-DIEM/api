@@ -13,6 +13,7 @@ from django.db.models import (
     ForeignKey,
     GeneratedField,
     Index,
+    PositiveSmallIntegerField,
     Q,
     SmallIntegerField,
     UUIDField,
@@ -33,6 +34,7 @@ from rudi_actividades.models import Programa
 from rudi_catalogos.models import RolParticipacion, TipoActividad, TipoReconocimiento
 from rudi_core.triggers import catalogo_activo_trigger
 from rudi_estados.models import EstadoParticipacion
+from rudi_puntos.enums import PuntoEventoTypes
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -50,9 +52,13 @@ CRITERIOS: Final[Sequence[str]] = (
     "tipo_reconocimiento",
 )
 
+ESPECIFICOS: Final[Sequence[str]] = (*CRITERIOS, "fase_orden")
+
 # `NULL` is never equal to `NULL` under `WITH =`, so two identical generic rules
 # would never collide without mapping the missing criteria to a shared value
 SIN_CRITERIO: Final[Value] = Value(UUID(int=0), output_field=UUIDField())
+
+SIN_ORDEN: Final[Value] = Value(0, output_field=PositiveSmallIntegerField())
 
 ########################################################################################
 
@@ -93,6 +99,13 @@ class ReglaPuntuacion(ApiSoftDeleteModel):
         to=TipoReconocimiento,
     )
 
+    evento = CharField(
+        db_default=PuntoEventoTypes.VALIDACION,
+        default=PuntoEventoTypes.VALIDACION,
+        max_length=20,
+    )
+    fase_orden = PositiveSmallIntegerField(null=True)
+
     puntos = SmallIntegerField()
 
     especificidad = GeneratedField(
@@ -100,7 +113,7 @@ class ReglaPuntuacion(ApiSoftDeleteModel):
         expression=sum(
             (
                 Case(When(**{f"{c}__isnull": False}, then=Value(1)), default=Value(0))
-                for c in CRITERIOS
+                for c in ESPECIFICOS
             ),
             start=Value(0),
         ),
@@ -124,8 +137,19 @@ class ReglaPuntuacion(ApiSoftDeleteModel):
                 name="chk_%(class)s_vigencia",
             ),
             CheckConstraint(
+                condition=Q(evento__in=PuntoEventoTypes.values),
+                name="chk_%(class)s_evento",
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(fase_orden__isnull=True)
+                    | Q(evento=PuntoEventoTypes.INGRESO_FASE, fase_orden__gte=1)
+                ),
+                name="chk_%(class)s_fase_orden",
+            ),
+            CheckConstraint(
                 condition=Q(
-                    *(Q(**{f"{c}__isnull": False}) for c in CRITERIOS),
+                    *(Q(**{f"{c}__isnull": False}) for c in ESPECIFICOS),
                     _connector=Q.OR,
                 ),
                 name="chk_%(class)s_criterio_minimo",
@@ -134,6 +158,8 @@ class ReglaPuntuacion(ApiSoftDeleteModel):
             ExclusionConstraint(
                 condition=Q(is_active=True),
                 expressions=[
+                    ("evento", RangeOperators.EQUAL),
+                    (Coalesce(F("fase_orden"), SIN_ORDEN), RangeOperators.EQUAL),
                     *(
                         (Coalesce(F(c), SIN_CRITERIO), RangeOperators.EQUAL)
                         for c in CRITERIOS

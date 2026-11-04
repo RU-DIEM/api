@@ -11,11 +11,17 @@ from pgtrigger import (
 )
 
 from api_utils.strings import normalize_trigger
-from rudi_actividades.models import Actividad
-from rudi_estados.models import EstadoParticipacion
+from rudi_actividades.models import Actividad, ActividadFase
+from rudi_estados.models import EstadoEquipoFase, EstadoParticipacion
 from rudi_participacion.enums import ParticipacionOrigenTypes
-from rudi_participacion.models import Participacion, Reconocimiento
-from rudi_puntos.enums import MovimientoOrigenTypes
+from rudi_participacion.models import (
+    EquipoFase,
+    EquipoFaseIntegrante,
+    EquipoMiembro,
+    Participacion,
+    Reconocimiento,
+)
+from rudi_puntos.enums import MovimientoOrigenTypes, PuntoEventoTypes
 
 from .movimiento import MovimientoPunto
 from .regla import ReglaPuntuacion
@@ -35,7 +41,8 @@ __all__: Sequence[str] = (
 
 ASIENTO: Final[str] = (
     f"INSERT INTO {MovimientoPunto._meta.db_table} "  # ruff: ignore[private-member-access]
-    "(user_id, participacion_id, regla_id, puntos, origen, anio)"
+    "(user_id, participacion_id, regla_id, puntos, origen, anio, "
+    "evento, equipo_fase_id)"
 )
 
 # validating a participation grants its points in the same transaction (RN-08):
@@ -71,7 +78,8 @@ BEGIN
             {ASIENTO}
             VALUES (
                 NEW.user_id, NEW.id, NULL, actividad.puntos_base,
-                '{MovimientoOrigenTypes.AUTO.value}', NEW.anio
+                '{MovimientoOrigenTypes.AUTO.value}', NEW.anio,
+                '{PuntoEventoTypes.VALIDACION.value}', NULL
             )
             ON CONFLICT DO NOTHING;
         END IF;
@@ -84,6 +92,7 @@ BEGIN
     AS r
     WHERE r.is_active
     AND r.vigencia @> fecha
+    AND r.evento = '{PuntoEventoTypes.VALIDACION.value}'
     AND (r.tipo_actividad_id IS NULL OR r.tipo_actividad_id = actividad.tipo_actividad_id)
     AND (r.programa_id IS NULL OR r.programa_id = actividad.programa_id)
     AND (r.rol_id IS NULL OR r.rol_id = NEW.rol_id)
@@ -105,7 +114,8 @@ BEGIN
         {ASIENTO}
         VALUES (
             NEW.user_id, NEW.id, regla.id, regla.puntos,
-            '{MovimientoOrigenTypes.AUTO.value}', NEW.anio
+            '{MovimientoOrigenTypes.AUTO.value}', NEW.anio,
+            '{PuntoEventoTypes.VALIDACION.value}', NULL
         )
         ON CONFLICT DO NOTHING;
     END IF;
@@ -141,7 +151,116 @@ BEGIN
 END;
 """)  # ruff: ignore[hardcoded-sql-expression, line-too-long, private-member-access]
 
+FASE_TRIGGER: Final[str] = normalize_trigger(f"""
+DECLARE
+    fase RECORD;
+    actividad RECORD;
+    ocurrido text;
+    fecha date;
+    persona RECORD;
+    regla RECORD;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        ocurrido := '{PuntoEventoTypes.INGRESO_FASE.value}';
+        fecha := (NEW.created_at AT TIME ZONE 'America/Managua')::date;
+    ELSE
+        IF OLD.estado_id IS NOT DISTINCT FROM NEW.estado_id OR NOT EXISTS (
+            SELECT 1
+            FROM {EstadoEquipoFase._meta.db_table}
+            WHERE id = NEW.estado_id
+            AND codigo IN ('aprobada', 'aprobada_excepcion')
+        ) THEN
+            RETURN NULL;
+        END IF;
+        ocurrido := '{PuntoEventoTypes.CULMINACION.value}';
+        fecha := (coalesce(NEW.cerrada_at, clock_timestamp()) AT TIME ZONE 'America/Managua')::date;
+    END IF;
+    SELECT orden, actividad_id
+    INTO fase
+    FROM {ActividadFase._meta.db_table}
+    WHERE id = NEW.fase_id;
+    IF ocurrido = '{PuntoEventoTypes.CULMINACION.value}' AND EXISTS (
+        SELECT 1
+        FROM {ActividadFase._meta.db_table}
+        WHERE actividad_id = fase.actividad_id
+        AND is_active
+        AND orden > fase.orden
+    ) THEN
+        RETURN NULL;
+    END IF;
+    SELECT tipo_actividad_id, programa_id
+    INTO actividad
+    FROM {Actividad._meta.db_table}
+    WHERE id = fase.actividad_id;
+    FOR persona IN
+        SELECT participacion.id, participacion.user_id, participacion.rol_id, participacion.anio
+        FROM {Participacion._meta.db_table}
+        AS participacion
+        WHERE participacion.actividad_id = fase.actividad_id
+        AND participacion.anulada_at IS NULL
+        AND (
+            (
+                ocurrido = '{PuntoEventoTypes.INGRESO_FASE.value}'
+                AND EXISTS (
+                    SELECT 1
+                    FROM {EquipoMiembro._meta.db_table}
+                    AS miembro
+                    WHERE miembro.equipo_id = NEW.equipo_id
+                    AND miembro.user_id = participacion.user_id
+                    AND miembro.retirado_at IS NULL
+                )
+            )
+            OR (
+                ocurrido = '{PuntoEventoTypes.CULMINACION.value}'
+                AND EXISTS (
+                    SELECT 1
+                    FROM {EquipoFaseIntegrante._meta.db_table}
+                    AS integrante
+                    WHERE integrante.equipo_fase_id = NEW.id
+                    AND integrante.user_id = participacion.user_id
+                    AND integrante.participo
+                )
+            )
+        )
+    LOOP
+        SELECT id, puntos
+        INTO regla
+        FROM {ReglaPuntuacion._meta.db_table}
+        AS r
+        WHERE r.is_active
+        AND r.vigencia @> fecha
+        AND r.evento = ocurrido
+        AND (r.fase_orden IS NULL OR r.fase_orden = fase.orden)
+        AND (r.tipo_actividad_id IS NULL OR r.tipo_actividad_id = actividad.tipo_actividad_id)
+        AND (r.programa_id IS NULL OR r.programa_id = actividad.programa_id)
+        AND (r.rol_id IS NULL OR r.rol_id = persona.rol_id)
+        AND r.estado_participacion_id IS NULL
+        AND r.tipo_reconocimiento_id IS NULL
+        ORDER BY r.especificidad DESC
+        LIMIT 1;
+        IF FOUND AND regla.puntos <> 0 THEN
+            {ASIENTO}
+            VALUES (
+                persona.user_id, persona.id, regla.id, regla.puntos,
+                '{MovimientoOrigenTypes.AUTO.value}', persona.anio, ocurrido, NEW.id
+            )
+            ON CONFLICT DO NOTHING;
+        END IF;
+    END LOOP;
+    RETURN NULL;
+END;
+""")  # ruff: ignore[hardcoded-sql-expression, line-too-long, private-member-access]
+
 ########################################################################################
+
+register_trigger(
+    Trigger(
+        func=FASE_TRIGGER,
+        name="trg_equipofase_otorgar_puntos",
+        operation=(Insert | UpdateOf("estado_id")),
+        when=After,
+    ),
+)(EquipoFase)
 
 register_trigger(
     Trigger(

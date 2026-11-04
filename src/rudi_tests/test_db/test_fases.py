@@ -1,10 +1,12 @@
 from datetime import date
 
+from django.db.backends.postgresql.psycopg_any import DateRange
 from django.utils.timezone import now
 
 from rudi_actividades.enums import EntregableSujetoTypes
 from rudi_actividades.models import Actividad, ActividadEntregable, ActividadFase
 from rudi_auth.models import RudiUser
+from rudi_catalogos.enums import MotivoAmbitoTypes
 from rudi_estados.models import EstadoEquipoFase
 from rudi_participacion.enums import EntregaEstadoTypes, EntregaRevisionTypes
 from rudi_participacion.models import (
@@ -14,7 +16,10 @@ from rudi_participacion.models import (
     EquipoFase,
     EquipoFaseIntegrante,
     EquipoMiembro,
+    Participacion,
 )
+from rudi_puntos.enums import MovimientoOrigenTypes, PuntoEventoTypes
+from rudi_puntos.models import MovimientoPunto, ReglaPuntuacion
 from rudi_tests.test_db.conftest import Mundo, rejected
 
 ########################################################################################
@@ -210,3 +215,79 @@ def test_integrantes_de_la_fase(mundo: Mundo) -> None:
             equipo_fase=seleccionada,
             user=mundo.persona("beto"),
         )
+
+
+########################################################################################
+
+
+def test_puntos_por_fase(mundo: Mundo) -> None:
+    vigencia: DateRange = DateRange(date(2000, 1, 1), None)
+
+    ReglaPuntuacion.objects.create(
+        codigo="seleccion",
+        etiqueta="Seleccionado",
+        evento=PuntoEventoTypes.INGRESO_FASE,
+        fase_orden=1,
+        puntos=10,
+        tipo_actividad=mundo.tipo,
+        vigencia=vigencia,
+    )
+    ReglaPuntuacion.objects.create(
+        codigo="culmina",
+        etiqueta="Culmina el programa",
+        evento=PuntoEventoTypes.CULMINACION,
+        puntos=100,
+        tipo_actividad=mundo.tipo,
+        vigencia=vigencia,
+    )
+    ReglaPuntuacion.objects.create(
+        codigo="validada",
+        etiqueta="Validada",
+        puntos=5,
+        tipo_actividad=mundo.tipo,
+        vigencia=vigencia,
+    )
+
+    actividad, pre, inc = cohorte(mundo)
+    ana, beto, caro = (mundo.persona(n) for n in ("ana", "beto", "caro"))
+    participaciones: dict[str, Participacion] = {
+        persona.user.username: mundo.participacion(actividad, persona)
+        for persona in (ana, beto)
+    }
+
+    rojo: Equipo = equipo(mundo, actividad, ana, beto, caro)
+    primera: EquipoFase = iniciar(rojo, pre)
+
+    def puntos(persona: RudiUser) -> int:
+        return sum(
+            MovimientoPunto.objects
+            .filter(user=persona, revertido_at__isnull=True)
+            .exclude(origen=MovimientoOrigenTypes.REVERSO)
+            .values_list("puntos", flat=True)
+        )
+
+    assert (puntos(ana), puntos(beto), puntos(caro)) == (10, 10, 0)
+
+    aprobar_todo(primera)
+    EquipoFase.objects.filter(pk=primera.pk).update(estado=estado("aprobada"))
+    segunda: EquipoFase = iniciar(rojo, inc)
+
+    assert (puntos(ana), puntos(beto)) == (10, 10)
+
+    EquipoFaseIntegrante.objects.create(equipo_fase=segunda, user=ana)
+    EquipoFaseIntegrante.objects.create(equipo_fase=segunda, participo=False, user=beto)
+    EquipoFase.objects.filter(pk=segunda.pk).update(estado=estado("aprobada"))
+
+    assert (puntos(ana), puntos(beto)) == (110, 10)
+
+    mundo.validar(participaciones["ana"])
+
+    assert puntos(ana) == 115
+
+    Participacion.objects.filter(pk=participaciones["ana"].pk).update(
+        anulada_at=now(),
+        estado=mundo.estados.anulada,
+        motivo=mundo.motivo(MotivoAmbitoTypes.NULL_PARTICIPACION),
+    )
+
+    assert puntos(ana) == 0
