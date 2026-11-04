@@ -120,7 +120,6 @@ INSTALLED_APPS: Final[Sequence[str]] = (
     "rudi_actividades",
     "rudi_participacion",
     "rudi_puntos",
-    "rudi_constancias",
     "rudi_portafolio",
     "rudi_notificaciones",
     "rudi_analitica",
