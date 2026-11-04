@@ -21,6 +21,7 @@ from api_utils.strings import normalize_trigger
 from rudi_actividades.models import Actividad
 from rudi_auth.models import RudiUser
 from rudi_estados.enums import ActorTypes
+from rudi_portafolio.models import Propuesta
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -67,6 +68,13 @@ class Equipo(ApiProtectedModel):
         on_delete=RESTRICT,
         related_name="equipos_creados",
         to=RudiUser,
+    )
+
+    propuesta = ForeignKey(
+        null=True,
+        on_delete=RESTRICT,
+        related_name="equipos",
+        to=Propuesta,
     )
 
     congelado_at = DateTimeField(null=True)

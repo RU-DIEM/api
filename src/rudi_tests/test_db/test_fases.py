@@ -1,0 +1,212 @@
+from datetime import date
+
+from django.utils.timezone import now
+
+from rudi_actividades.enums import EntregableSujetoTypes
+from rudi_actividades.models import Actividad, ActividadEntregable, ActividadFase
+from rudi_auth.models import RudiUser
+from rudi_estados.models import EstadoEquipoFase
+from rudi_participacion.enums import EntregaEstadoTypes, EntregaRevisionTypes
+from rudi_participacion.models import (
+    Entrega,
+    EntregaVersion,
+    Equipo,
+    EquipoFase,
+    EquipoFaseIntegrante,
+    EquipoMiembro,
+)
+from rudi_tests.test_db.conftest import Mundo, rejected
+
+########################################################################################
+
+
+def cohorte(mundo: Mundo) -> tuple[Actividad, ActividadFase, ActividadFase]:
+    actividad: Actividad = mundo.actividad(admite_equipos=True)
+
+    pre: ActividadFase = ActividadFase.objects.create(
+        actividad=actividad,
+        nombre="Preincubación",
+        orden=1,
+    )
+    inc: ActividadFase = ActividadFase.objects.create(
+        actividad=actividad,
+        nombre="Incubación",
+        orden=2,
+    )
+
+    ActividadEntregable.objects.create(fase=pre, nombre="Ficha 1", orden=1)
+    ActividadEntregable.objects.create(
+        fase=pre,
+        nombre="Compromiso",
+        orden=2,
+        sujeto=EntregableSujetoTypes.PERSONA,
+    )
+
+    return actividad, pre, inc
+
+
+def equipo(mundo: Mundo, actividad: Actividad, *personas: RudiUser) -> Equipo:
+    nuevo: Equipo = Equipo.objects.create(
+        actividad=actividad,
+        codigo_union=f"EQ{Equipo.objects.count():04d}",
+        nombre=f"Equipo {Equipo.objects.count()}",
+    )
+
+    for persona in personas:
+        EquipoMiembro.objects.create(equipo=nuevo, user=persona)
+
+    return nuevo
+
+
+def estado(codigo: str) -> EstadoEquipoFase:
+    return EstadoEquipoFase.objects.get(codigo=codigo)
+
+
+def iniciar(equipo_: Equipo, fase: ActividadFase) -> EquipoFase:
+    return EquipoFase.objects.create(
+        equipo=equipo_,
+        estado=estado("en_curso"),
+        fase=fase,
+    )
+
+
+def aprobar_todo(equipo_fase: EquipoFase) -> None:
+    for entrega in Entrega.objects.filter(equipo_fase=equipo_fase):
+        version: EntregaVersion = EntregaVersion.objects.create(
+            enlace="https://drive.example.com/ficha",
+            entrega=entrega,
+            fecha_recepcion=date(2026, 4, 1),
+        )
+
+        EntregaVersion.objects.filter(pk=version.pk).update(
+            revision=EntregaRevisionTypes.APROBADO,
+            revisada_at=now(),
+        )
+
+
+########################################################################################
+
+
+def test_fases_de_una_actividad_cerrada(mundo: Mundo) -> None:
+    actividad: Actividad = mundo.actividad()
+
+    Actividad.objects.filter(pk=actividad.pk).update(
+        cancelada_at=now(),
+        estado=mundo.estados.cancelada,
+        motivo=mundo.motivo("cancelacion_actividad"),
+    )
+
+    with rejected("Las fases de una actividad cerrada no se editan."):
+        ActividadFase.objects.create(actividad=actividad, nombre="Fase", orden=1)
+
+
+def test_seleccion_crea_las_entregas(mundo: Mundo) -> None:
+    actividad, pre, _ = cohorte(mundo)
+    ana, beto = mundo.persona("ana"), mundo.persona("beto")
+
+    seleccionada: EquipoFase = iniciar(equipo(mundo, actividad, ana, beto), pre)
+
+    entregas = Entrega.objects.filter(equipo_fase=seleccionada)
+
+    assert entregas.count() == 3
+    assert set(entregas.exclude(user=None).values_list("user", flat=True)) == {
+        ana.pk,
+        beto.pk,
+    }
+    assert set(entregas.values_list("estado", flat=True)) == {
+        EntregaEstadoTypes.PENDIENTE
+    }
+
+    ActividadEntregable.objects.create(fase=pre, nombre="Ficha 2", orden=3)
+
+    assert entregas.count() == 4
+
+
+def test_secuencia_de_fases(mundo: Mundo) -> None:
+    actividad, pre, inc = cohorte(mundo)
+    rojo: Equipo = equipo(mundo, actividad, mundo.persona("ana"))
+
+    with rejected("El equipo solo avanza a la siguiente fase."):
+        iniciar(rojo, inc)
+
+    primera: EquipoFase = iniciar(rojo, pre)
+
+    with rejected("El equipo no ha aprobado su fase anterior."):
+        iniciar(rojo, inc)
+
+    with rejected("La fase tiene entregables obligatorios sin aprobar."):
+        EquipoFase.objects.filter(pk=primera.pk).update(estado=estado("aprobada"))
+
+    aprobar_todo(primera)
+    EquipoFase.objects.filter(pk=primera.pk).update(estado=estado("aprobada"))
+
+    primera.refresh_from_db()
+
+    assert primera.cerrada_at is not None
+
+    iniciar(rojo, inc)
+
+    with rejected("La fase ya tiene equipos; no se desactiva."):
+        ActividadFase.objects.filter(pk=pre.pk).update(is_active=False)
+
+
+def test_versiones_y_revision(mundo: Mundo) -> None:
+    actividad, pre, _ = cohorte(mundo)
+    seleccionada: EquipoFase = iniciar(
+        equipo(mundo, actividad, mundo.persona("ana")),
+        pre,
+    )
+
+    entrega: Entrega = Entrega.objects.get(equipo_fase=seleccionada, user=None)
+
+    v1: EntregaVersion = EntregaVersion.objects.create(
+        enlace="https://drive.example.com/v1",
+        entrega=entrega,
+        fecha_recepcion=date(2026, 4, 1),
+    )
+    v1.refresh_from_db()
+    entrega.refresh_from_db()
+
+    assert v1.numero == 1
+    assert entrega.estado == EntregaEstadoTypes.ENTREGADO
+
+    EntregaVersion.objects.filter(pk=v1.pk).update(
+        revision=EntregaRevisionTypes.CORRECCION,
+        revisada_at=now(),
+    )
+    entrega.refresh_from_db()
+
+    assert entrega.estado == EntregaEstadoTypes.CORRECCION
+
+    v2: EntregaVersion = EntregaVersion.objects.create(
+        enlace="https://drive.example.com/v2",
+        entrega=entrega,
+        fecha_recepcion=date(2026, 4, 10),
+    )
+    v2.refresh_from_db()
+
+    assert v2.numero == 2
+
+    EntregaVersion.objects.filter(pk=v1.pk).update(observacion_mentor="Tarde")
+    entrega.refresh_from_db()
+
+    assert entrega.estado == EntregaEstadoTypes.ENTREGADO
+
+    with rejected("El entregable ya tiene entregas; no se desactiva."):
+        ActividadEntregable.objects.filter(pk=entrega.entregable_id).update(
+            is_active=False,
+        )
+
+
+def test_integrantes_de_la_fase(mundo: Mundo) -> None:
+    actividad, pre, _ = cohorte(mundo)
+    ana: RudiUser = mundo.persona("ana")
+    seleccionada: EquipoFase = iniciar(equipo(mundo, actividad, ana), pre)
+
+    EquipoFaseIntegrante.objects.create(equipo_fase=seleccionada, user=ana)
+
+    with rejected("La persona no ha sido miembro del equipo."):
+        EquipoFaseIntegrante.objects.create(
+            equipo_fase=seleccionada,
+            user=mundo.persona("beto"),
+        )
