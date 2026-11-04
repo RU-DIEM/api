@@ -13,6 +13,14 @@ class AlcanceTypes(TextChoices):
 ########################################################################################
 
 
+class EntregableSujetoTypes(TextChoices):
+    EQUIPO = "equipo", "Equipo"
+    PERSONA = "persona", "Persona"
+
+
+########################################################################################
+
+
 class ModalidadTypes(TextChoices):
     HIBRIDA = "hibrida", "Híbrida"
     PRESENCIAL = "presencial", "Presencial"

@@ -14,10 +14,13 @@ from api_core.schemas.filters import PaginatedFilterQuery, UnpaginatedFilterQuer
 from api_core.schemas.get import BaseGet, IsoDate, IsoDateTime, LaxEnum, RelatedId
 from rudi_actividades.enums import (
     AlcanceTypes,
+    EntregableSujetoTypes,
     ModalidadTypes,
     ResponsableRolTypes,
 )
 from rudi_actividades.filtersets import (
+    ActividadEntregableFilterSet,
+    ActividadFaseFilterSet,
     ActividadFilterSet,
     ActividadResponsableFilterSet,
     ProgramaFilterSet,
@@ -36,6 +39,12 @@ type Nombre = Annotated[str, SinNul, StringConstraints(max_length=200, min_lengt
 type TamanoEquipo = Annotated[int, Field(ge=1, le=100)]
 
 type Cupo = Annotated[int, Field(ge=1, le=30_000)]
+
+type NombreFase = Annotated[
+    str, SinNul, StringConstraints(max_length=120, min_length=2)
+]
+
+type Orden = Annotated[int, Field(ge=1, le=100)]
 
 ########################################################################################
 
@@ -185,6 +194,74 @@ class ActividadResponsablePost(ActividadResponsableWrite):
 
 ########################################################################################
 
+
+class ActividadEntregableGet(BaseGet):
+    fase_id: UUID
+    orden: int
+    nombre: str
+    descripcion: str
+    criterio_revision: str
+    fecha_limite: date | None
+    is_obligatorio: bool
+    sujeto: EntregableSujetoTypes
+    is_active: bool
+
+
+class ActividadEntregableWrite(DTO):
+    orden: Orden
+    nombre: NombreFase
+    descripcion: str = ""
+    criterio_revision: str = ""
+
+    fecha_limite: IsoDate | None = None
+
+    is_obligatorio: bool = True
+    sujeto: LaxEnum[EntregableSujetoTypes] = EntregableSujetoTypes.EQUIPO
+
+    is_active: bool = True
+
+
+class ActividadEntregablePost(ActividadEntregableWrite):
+    pass
+
+
+########################################################################################
+
+
+class ActividadFaseInlineGet(BaseGet):
+    actividad_id: UUID
+    orden: int
+    nombre: str
+
+
+class ActividadFaseGet(ActividadFaseInlineGet):
+    descripcion: str
+    fecha_inicio: date | None
+    fecha_fin: date | None
+    requiere_observacion_mentor: bool
+    is_active: bool
+    entregables: list[ActividadEntregableGet]
+
+
+class ActividadFaseWrite(DTO):
+    orden: Orden
+    nombre: NombreFase
+    descripcion: str = ""
+
+    fecha_inicio: IsoDate | None = None
+    fecha_fin: IsoDate | None = None
+
+    requiere_observacion_mentor: bool = False
+
+    is_active: bool = True
+
+
+class ActividadFasePost(ActividadFaseWrite):
+    pass
+
+
+########################################################################################
+
 ProgramaPut = build_put_schema(ProgramaWrite)
 ProgramaPatch = build_patch_schema(ProgramaPut)
 
@@ -193,6 +270,12 @@ ActividadPatch = build_patch_schema(ActividadPut)
 
 ActividadResponsablePut = build_put_schema(ActividadResponsableWrite)
 ActividadResponsablePatch = build_patch_schema(ActividadResponsablePut)
+
+ActividadFasePut = build_put_schema(ActividadFaseWrite)
+ActividadFasePatch = build_patch_schema(ActividadFasePut)
+
+ActividadEntregablePut = build_put_schema(ActividadEntregableWrite)
+ActividadEntregablePatch = build_patch_schema(ActividadEntregablePut)
 
 ########################################################################################
 
@@ -205,4 +288,14 @@ ActividadFilterAllQuery = build_filter_query(UnpaginatedFilterQuery, ActividadFi
 ActividadResponsableFilterQuery = build_filter_query(
     PaginatedFilterQuery,
     ActividadResponsableFilterSet,
+)
+
+ActividadFaseFilterQuery = build_filter_query(
+    PaginatedFilterQuery,
+    ActividadFaseFilterSet,
+)
+
+ActividadEntregableFilterQuery = build_filter_query(
+    PaginatedFilterQuery,
+    ActividadEntregableFilterSet,
 )

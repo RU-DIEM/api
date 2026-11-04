@@ -11,10 +11,17 @@ from api_core.filters import (
 from api_core.filtersets import ApiFilterSet, ApiSoftDeleteFilterSet
 from rudi_actividades.enums import (
     AlcanceTypes,
+    EntregableSujetoTypes,
     ModalidadTypes,
     ResponsableRolTypes,
 )
-from rudi_actividades.models import Actividad, ActividadResponsable, Programa
+from rudi_actividades.models import (
+    Actividad,
+    ActividadEntregable,
+    ActividadFase,
+    ActividadResponsable,
+    Programa,
+)
 
 if TYPE_CHECKING:
     from django.db.models import Model
@@ -79,3 +86,33 @@ class ActividadResponsableFilterSet(ApiFilterSet):
 
     class Meta(ApiFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
         model: type[Model] = ActividadResponsable
+
+
+########################################################################################
+
+
+class ActividadFaseFilterSet(ApiSoftDeleteFilterSet):
+    orden = IntFilter()
+
+    search = LoweredSearchFilter("descripcion", "nombre")
+
+    order = OrderingFilter(fields=("created_at", "nombre", "orden"))
+
+    class Meta(ApiSoftDeleteFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
+        model: type[Model] = ActividadFase
+
+
+########################################################################################
+
+
+class ActividadEntregableFilterSet(ApiSoftDeleteFilterSet):
+    sujeto = TypedLoweredFilter(enum=EntregableSujetoTypes)
+
+    is_obligatorio = BooleanFilter()
+
+    search = LoweredSearchFilter("descripcion", "nombre")
+
+    order = OrderingFilter(fields=("created_at", "fecha_limite", "nombre", "orden"))
+
+    class Meta(ApiSoftDeleteFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
+        model: type[Model] = ActividadEntregable

@@ -25,14 +25,32 @@ from api_core.services.operations import (
     UpdateOperation,
 )
 from rudi_actividades.filtersets import (
+    ActividadEntregableFilterSet,
+    ActividadFaseFilterSet,
     ActividadFilterSet,
     ActividadResponsableFilterSet,
     ProgramaFilterSet,
 )
-from rudi_actividades.models import Actividad, ActividadResponsable, Programa
+from rudi_actividades.models import (
+    Actividad,
+    ActividadEntregable,
+    ActividadFase,
+    ActividadResponsable,
+    Programa,
+)
 from rudi_actividades.schemas import (
     ActividadAccionPost,
     ActividadCancelarPost,
+    ActividadEntregableFilterQuery,
+    ActividadEntregableGet,
+    ActividadEntregablePatch,
+    ActividadEntregablePost,
+    ActividadEntregablePut,
+    ActividadFaseFilterQuery,
+    ActividadFaseGet,
+    ActividadFasePatch,
+    ActividadFasePost,
+    ActividadFasePut,
     ActividadFilterAllQuery,
     ActividadFilterQuery,
     ActividadGet,
@@ -185,6 +203,70 @@ class ActividadResponsableListController(
     ],
 ):
     parent_field: ClassVar[str] = "actividad"
+
+
+########################################################################################
+
+
+class ActividadFaseDetailController(
+    OpenReadMixin,
+    ScopedDetailController[
+        CustomPydanticFastSerializer,
+        ActividadFase,
+        ActividadFaseGet,
+        ActividadFasePut,
+        ActividadFasePatch,
+        build_scoped_path(ActividadFase, "actividad"),  # ty: ignore[invalid-type-form]
+    ],
+):
+    parent_field: ClassVar[str] = "actividad"
+
+
+class ActividadFaseListController(
+    OpenReadMixin,
+    ScopedListController[
+        CustomPydanticFastSerializer,
+        ActividadFase,
+        ActividadFaseFilterSet,
+        ActividadFaseFilterQuery,
+        ActividadFaseGet,
+        ActividadFasePost,
+        Paginated[ActividadFaseGet],
+    ],
+):
+    parent_field: ClassVar[str] = "actividad"
+
+
+########################################################################################
+
+
+class ActividadEntregableDetailController(
+    OpenReadMixin,
+    ScopedDetailController[
+        CustomPydanticFastSerializer,
+        ActividadEntregable,
+        ActividadEntregableGet,
+        ActividadEntregablePut,
+        ActividadEntregablePatch,
+        build_scoped_path(ActividadEntregable, "fase"),  # ty: ignore[invalid-type-form]
+    ],
+):
+    parent_field: ClassVar[str] = "fase"
+
+
+class ActividadEntregableListController(
+    OpenReadMixin,
+    ScopedListController[
+        CustomPydanticFastSerializer,
+        ActividadEntregable,
+        ActividadEntregableFilterSet,
+        ActividadEntregableFilterQuery,
+        ActividadEntregableGet,
+        ActividadEntregablePost,
+        Paginated[ActividadEntregableGet],
+    ],
+):
+    parent_field: ClassVar[str] = "fase"
 
 
 ########################################################################################
