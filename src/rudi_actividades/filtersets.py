@@ -9,7 +9,11 @@ from api_core.filters import (
     TypedLoweredFilter,
 )
 from api_core.filtersets import ApiFilterSet, ApiSoftDeleteFilterSet
-from rudi_actividades.enums import ModalidadTypes, ResponsableRolTypes
+from rudi_actividades.enums import (
+    AlcanceTypes,
+    ModalidadTypes,
+    ResponsableRolTypes,
+)
 from rudi_actividades.models import Actividad, ActividadResponsable, Programa
 
 if TYPE_CHECKING:
@@ -23,8 +27,6 @@ class ProgramaFilterSet(ApiSoftDeleteFilterSet):
     nombre = LoweredFilter()
 
     tipo_actividad = LoweredFilter(field_name="tipo_actividad__codigo")
-
-    is_institucional = BooleanFilter()
 
     search = LoweredSearchFilter("codigo", "nombre", "nombre_corto")
 
@@ -44,6 +46,7 @@ class ActividadFilterSet(ApiFilterSet):
     estado = LoweredFilter(field_name="estado__codigo")
 
     modalidad = TypedLoweredFilter(enum=ModalidadTypes)
+    alcance = TypedLoweredFilter(enum=AlcanceTypes)
 
     anio = IntFilter()
 

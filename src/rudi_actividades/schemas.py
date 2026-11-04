@@ -12,7 +12,11 @@ from api_core.schemas.factories import (
 )
 from api_core.schemas.filters import PaginatedFilterQuery, UnpaginatedFilterQuery
 from api_core.schemas.get import BaseGet, IsoDate, IsoDateTime, LaxEnum, RelatedId
-from rudi_actividades.enums import ModalidadTypes, ResponsableRolTypes
+from rudi_actividades.enums import (
+    AlcanceTypes,
+    ModalidadTypes,
+    ResponsableRolTypes,
+)
 from rudi_actividades.filtersets import (
     ActividadFilterSet,
     ActividadResponsableFilterSet,
@@ -45,7 +49,6 @@ class ProgramaInlineGet(BaseGet):
 class ProgramaGet(ProgramaInlineGet):
     descripcion: str
     tipo_actividad: TipoActividadInlineGet | None
-    is_institucional: bool
     is_active: bool
 
 
@@ -56,7 +59,6 @@ class ProgramaWrite(DTO):
 
     tipo_actividad: RelatedId | None = None
 
-    is_institucional: bool = True
     is_active: bool = True
 
 
@@ -83,6 +85,8 @@ class ActividadGet(ActividadInlineGet):
 
     modalidad: ModalidadTypes
     lugar: str
+
+    alcance: AlcanceTypes
 
     fecha_fin: date | None
 
@@ -119,6 +123,8 @@ class ActividadWrite(DTO):
 
     modalidad: LaxEnum[ModalidadTypes] = ModalidadTypes.PRESENCIAL
     lugar: Annotated[str, SinNul, StringConstraints(max_length=200)] = ""
+
+    alcance: LaxEnum[AlcanceTypes] = AlcanceTypes.INSTITUCIONAL
 
     anio: Anio
 

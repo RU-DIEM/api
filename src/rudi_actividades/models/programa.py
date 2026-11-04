@@ -2,7 +2,6 @@ from typing import TYPE_CHECKING
 
 from django.db.models import (
     RESTRICT,
-    BooleanField,
     CharField,
     CheckConstraint,
     ForeignKey,
@@ -39,8 +38,6 @@ class Programa(ApiSoftDeleteModel):
         related_name="programas",
         to=TipoActividad,
     )
-
-    is_institucional = BooleanField(db_default=True, default=True)
 
     class Meta(ApiSoftDeleteModel.Meta):  # ty: ignore[invalid-attribute-override]
         constraints: Sequence[CheckConstraint | UniqueConstraint] = (

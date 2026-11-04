@@ -29,7 +29,11 @@ from pgtrigger import (
 from api_core.models.base import ApiProtectedModel
 from api_utils.db import track_table
 from api_utils.strings import normalize_trigger
-from rudi_actividades.enums import ModalidadTypes, ResponsableRolTypes
+from rudi_actividades.enums import (
+    AlcanceTypes,
+    ModalidadTypes,
+    ResponsableRolTypes,
+)
 from rudi_auth.models import RudiUser
 from rudi_catalogos.enums import MotivoAmbitoTypes
 from rudi_catalogos.models import Motivo, TipoActividad
@@ -88,6 +92,12 @@ class Actividad(ApiProtectedModel):
     )
     lugar = CharField(db_default="", default="", max_length=200)
 
+    alcance = CharField(
+        db_default=AlcanceTypes.INSTITUCIONAL,
+        default=AlcanceTypes.INSTITUCIONAL,
+        max_length=20,
+    )
+
     anio = PositiveSmallIntegerField()
 
     fecha_inicio = DateField()
@@ -131,6 +141,10 @@ class Actividad(ApiProtectedModel):
             CheckConstraint(
                 condition=Q(modalidad__in=ModalidadTypes.values),
                 name="chk_%(class)s_modalidad",
+            ),
+            CheckConstraint(
+                condition=Q(alcance__in=AlcanceTypes.values),
+                name="chk_%(class)s_alcance",
             ),
             CheckConstraint(
                 condition=Q(anio__gte=2000, anio__lte=2100),

@@ -3,6 +3,16 @@ from django.db.models import TextChoices
 ########################################################################################
 
 
+class AlcanceTypes(TextChoices):
+    INSTITUCIONAL = "institucional", "Institucional"
+    INTERNACIONAL = "internacional", "Internacional"
+    LOCAL = "local", "Local"
+    NACIONAL = "nacional", "Nacional"
+
+
+########################################################################################
+
+
 class ModalidadTypes(TextChoices):
     HIBRIDA = "hibrida", "Híbrida"
     PRESENCIAL = "presencial", "Presencial"
