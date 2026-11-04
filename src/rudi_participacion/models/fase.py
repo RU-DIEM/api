@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Final
 
+from django.conf import settings
 from django.db.models import (
     RESTRICT,
     BooleanField,
@@ -188,7 +189,7 @@ class EquipoFase(ApiProtectedModel):
         null=True,
         on_delete=RESTRICT,
         related_name="fases_decididas",
-        to=RudiUser,
+        to=settings.AUTH_USER_MODEL,
     )
     decidida_at = DateTimeField(null=True)
 

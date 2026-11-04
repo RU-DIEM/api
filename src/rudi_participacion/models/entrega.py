@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Final
 
+from django.conf import settings
 from django.db.models import (
     RESTRICT,
     CharField,
@@ -213,7 +214,7 @@ class EntregaVersion(ApiProtectedModel):
         null=True,
         on_delete=RESTRICT,
         related_name="versiones_registradas",
-        to=RudiUser,
+        to=settings.AUTH_USER_MODEL,
     )
 
     observacion = TextField(db_default="", default="")
@@ -225,7 +226,7 @@ class EntregaVersion(ApiProtectedModel):
         null=True,
         on_delete=RESTRICT,
         related_name="versiones_revisadas",
-        to=RudiUser,
+        to=settings.AUTH_USER_MODEL,
     )
     revisada_at = DateTimeField(null=True)
     observacion_revision = TextField(db_default="", default="")
