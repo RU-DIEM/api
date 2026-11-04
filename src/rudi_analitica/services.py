@@ -1,12 +1,13 @@
 from decimal import Decimal
 from typing import TYPE_CHECKING, Final
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.db.transaction import atomic
 
+from rudi_actividades.models import ActividadFase
 from rudi_analitica.enums import IndicadorUnidadTypes
 from rudi_analitica.models import IndicadorPeriodo
-from rudi_participacion.models import Inscripcion, Participacion
+from rudi_participacion.models import EquipoFase, Inscripcion, Participacion
 from rudi_puntos.enums import MovimientoOrigenTypes
 from rudi_puntos.models import MovimientoPunto
 
@@ -48,6 +49,19 @@ def cerrar_periodo(*, anio: int, cerrado_por: ApiUser | None) -> list[IndicadorP
     """
 
     efectivas: QuerySet = Participacion.objects.filter(EFECTIVA, anio=anio)
+
+    fases: QuerySet = EquipoFase.objects.filter(fase__actividad__anio=anio)
+
+    culminadas: QuerySet = fases.filter(
+        ~Exists(
+            ActividadFase.objects.filter(
+                actividad=OuterRef("fase__actividad"),
+                is_active=True,
+                orden__gt=OuterRef("fase__orden"),
+            ),
+        ),
+        estado__codigo__in=("aprobada", "aprobada_excepcion"),
+    )
 
     filas: list[dict] = [
         {
@@ -96,6 +110,39 @@ def cerrar_periodo(*, anio: int, cerrado_por: ApiUser | None) -> list[IndicadorP
             .annotate(filas=Count("pk"), personas=Count("user", distinct=True))
             .order_by("actividad__tipo_actividad__etiqueta")
         ),
+        *(
+            {
+                "dimension": "alcance",
+                "dimension_valor": corte["actividad__alcance"],
+                "filas_origen": corte["filas"],
+                "indicador": "participantes_unicos",
+                "metodo": METODO_UNICOS,
+                "valor": corte["personas"],
+            }
+            for corte in efectivas
+            .values("actividad__alcance")
+            .annotate(filas=Count("pk"), personas=Count("user", distinct=True))
+            .order_by("actividad__alcance")
+        ),
+        {
+            "filas_origen": culminadas.count(),
+            "indicador": "equipos_culminados",
+            "metodo": "Equipos que aprobaron la última fase de su actividad.",
+            "unidad": IndicadorUnidadTypes.REGISTROS,
+            "valor": culminadas.values("equipo").distinct().count(),
+        },
+        {
+            "indicador": "equipos_no_continuan",
+            "metodo": "Equipos cuya fase cerró como «no continúa».",
+            "unidad": IndicadorUnidadTypes.REGISTROS,
+            "valor": (
+                fases
+                .filter(estado__codigo="no_continua")
+                .values("equipo")
+                .distinct()
+                .count()
+            ),
+        },
     ]
 
     return [

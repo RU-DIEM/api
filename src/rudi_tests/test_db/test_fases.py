@@ -3,8 +3,9 @@ from datetime import date
 from django.db.backends.postgresql.psycopg_any import DateRange
 from django.utils.timezone import now
 
-from rudi_actividades.enums import EntregableSujetoTypes
+from rudi_actividades.enums import AlcanceTypes, EntregableSujetoTypes
 from rudi_actividades.models import Actividad, ActividadEntregable, ActividadFase
+from rudi_analitica.services import cerrar_periodo
 from rudi_auth.models import RudiUser
 from rudi_catalogos.enums import MotivoAmbitoTypes
 from rudi_estados.models import EstadoEquipoFase
@@ -25,8 +26,17 @@ from rudi_tests.test_db.conftest import Mundo, rejected
 ########################################################################################
 
 
-def cohorte(mundo: Mundo) -> tuple[Actividad, ActividadFase, ActividadFase]:
-    actividad: Actividad = mundo.actividad(admite_equipos=True)
+def cohorte(
+    mundo: Mundo,
+    *,
+    alcance: AlcanceTypes = AlcanceTypes.INSTITUCIONAL,
+    anio: int = 2026,
+) -> tuple[Actividad, ActividadFase, ActividadFase]:
+    actividad: Actividad = mundo.actividad(
+        admite_equipos=True,
+        alcance=alcance,
+        anio=anio,
+    )
 
     pre: ActividadFase = ActividadFase.objects.create(
         actividad=actividad,
@@ -291,3 +301,32 @@ def test_puntos_por_fase(mundo: Mundo) -> None:
     )
 
     assert puntos(ana) == 0
+
+
+def test_indicadores_de_equipos(mundo: Mundo) -> None:
+    actividad, pre, inc = cohorte(mundo, alcance=AlcanceTypes.NACIONAL, anio=2025)
+    ana, beto = mundo.persona("ana"), mundo.persona("beto")
+
+    mundo.validar(mundo.participacion(actividad, ana))
+
+    primero: Equipo = equipo(mundo, actividad, ana)
+    rojo: EquipoFase = iniciar(primero, pre)
+    aprobar_todo(rojo)
+    EquipoFase.objects.filter(pk=rojo.pk).update(estado=estado("aprobada"))
+    final: EquipoFase = iniciar(primero, inc)
+    EquipoFase.objects.filter(pk=final.pk).update(estado=estado("aprobada"))
+
+    azul: EquipoFase = iniciar(equipo(mundo, actividad, beto), pre)
+    EquipoFase.objects.filter(pk=azul.pk).update(
+        estado=estado("no_continua"),
+        motivo=mundo.motivo(MotivoAmbitoTypes.NO_CONTINUA_EQUIPO),
+    )
+
+    valores: dict = {
+        (i.indicador, i.dimension, i.dimension_valor): i.valor
+        for i in cerrar_periodo(anio=2025, cerrado_por=mundo.admin)
+    }
+
+    assert valores["equipos_culminados", "", ""] == 1
+    assert valores["equipos_no_continuan", "", ""] == 1
+    assert valores["participantes_unicos", "alcance", "nacional"] == 1
