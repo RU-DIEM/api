@@ -4,8 +4,8 @@ icon: lucide/id-card
 
 # Personas y perfiles
 
-La persona, sus identificadores, su consentimiento y los perfiles que declara.
-Viven en las apps `rudi_auth` (persona, identificadores, consentimiento) y
+La persona, sus identificadores y los perfiles que declara.
+Viven en las apps `rudi_auth` (persona, identificadores) y
 `rudi_profiles` (estructura académica y perfiles).
 
 Es el módulo central del proyecto. El problema que motiva el sistema no es
@@ -22,7 +22,6 @@ son de este módulo: son del subsistema de autenticación del template
 - [`RF-P-02`][rf-p-02]
 - [`RF-P-03`][rf-p-03]
 - [`RF-P-06`][rf-p-06]
-- [`RF-P-07`][rf-p-07]
 - [`RF-P-08`][rf-p-08]
 - [`RF-P-09`][rf-p-09]
 - [`RF-P-10`][rf-p-10]
@@ -50,7 +49,7 @@ unidas 1:1.
 |      Verificación de correo, enlaces      | `VerificationCode` (`api_auth`), con propósitos `email`, `invitation`, `password_reset` |
 |             Roles y permisos              |                               Grupos y permisos de Django                               |
 |            Sesiones y bloqueo             |             JWT, lista de revocación y _throttling_ del template; sin tabla             |
-| Estado, origen, demografía, anonimización |                                `RudiUser` (`rudi_auth`)                                 |
+|      Estado, origen, demografía       |                                `RudiUser` (`rudi_auth`)                                 |
 
 `ApiUser.is_active` no se escribe a mano: lo sincroniza
 `trg_rudiuser_sync_active` con `estado_rudiuser.allow_ingreso`, de modo que
@@ -82,7 +81,6 @@ La persona. Toda tabla del dominio que nombra a alguien apunta aquí.
 |      `genero`      | `varchar(20)`  |  no  |      `''`      |        `Generos`, [`D-19`][d-19]         |
 |      `etnia`       | `varchar(20)`  |  no  |      `''`      |         `Etnias`, [`D-19`][d-19]         |
 |      `talla`       | `varchar(10)`  |  no  |      `''`      |              `TallasCamisa`              |
-|  `anonimizado_at`  | `timestamptz`  |  sí  |                |      Marca de cierre de la persona       |
 
 ### Llaves foráneas
 
@@ -118,9 +116,7 @@ CHECK (telefono = '' OR telefono ~ '^\+[1-9]\d{1,14}$')
 | :----------------------------: | :---------------------------: | :------: | :---: | :----------------------------------------------------------------------------------------: | :------------------: |
 |   `trg_readonly_origen_user`   |  `UPDATE OF origen, user_id`  | `BEFORE` | `ROW` |                           El origen y la cuenta no cambian nunca                           |    [`D-08`][d-08]    |
 |  `trg_rudiuser_estado_activo`  |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |                            El estado asignado debe estar activo                            | [Familia][t-estado]  |
-| `trg_rudiuser_estado_terminal` | `UPDATE` con cambio de estado | `BEFORE` | `ROW` |                   Una persona anonimizada no vuelve a cambiar de estado                    | [Familia][t-estado]  |
-|  `trg_rudiuser_anonimizacion`  |           `UPDATE`            | `BEFORE` | `ROW` |                     Una persona con `anonimizado_at` no admite cambios                     | [`RF-A-50`][rf-a-50] |
-|     `trg_rudiuser_estado`      |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` | Un estado terminal fija `anonimizado_at`; con la marca puesta no se admite uno no terminal | [`RF-A-50`][rf-a-50] |
+| `trg_rudiuser_estado_terminal` | `UPDATE` con cambio de estado | `BEFORE` | `ROW` |                    Un estado terminal no vuelve a cambiar                     | [Familia][t-estado]  |
 | `trg_rudiuser_fechanacimiento` |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |                            Fecha entre 1930 y hace catorce años                            |  Defensa de captura  |
 |   `trg_rudiuser_sync_active`   |     `INSERT`<br/>`UPDATE`     | `AFTER`  | `ROW` |                     Copia `estado.allow_ingreso` a `ApiUser.is_active`                     | [`RF-P-05`][rf-p-05] |
 |     `trg_rudiuser_profile`     |      `UPDATE`, diferido       | `AFTER`  | `ROW` |            Un estado con `allow_inscripcion` exige al menos un perfil declarado            |   [`RN-03`][rn-03]   |
@@ -135,8 +131,7 @@ CHECK (telefono = '' OR telefono ~ '^\+[1-9]\d{1,14}$')
 `puntos`. Cada una de esas ausencias es deliberada y está justificada en
 [`D-04`][d-04], [`D-05`][d-05], [`D-17`][d-17] y [`D-12`][d-12] respectivamente.
 
-La anonimización de [`RF-A-50`][rf-a-50] mueve la persona a un estado terminal,
-lo que fija `anonimizado_at` y congela la fila. Las participaciones siguen
+Ninguna persona se borra ([`RF-A-50`][rf-a-50]). Las participaciones siguen
 apuntando a ella y siguen contando en los agregados de los años en que
 ocurrieron. Borrar la fila haría que los reportes de 2024 cambiaran en 2027, que
 es exactamente lo que [`RN-18`][rn-18] prohíbe.
@@ -206,7 +201,7 @@ CHECK (length(valor_normalizado) BETWEEN 4 AND 20)
 | :----------------------------------: | :-------------------: | :------: | :---: | :-----------------------------------------------------------------------------------------: | :------------------: |
 |    `trg_identificadoruser_regex`     | `INSERT`<br/>`UPDATE` | `BEFORE` | `ROW` | Si `valor` no cumple `tipo_identificador.regex`, anula la verificación en lugar de rechazar | [`RF-A-09`][rf-a-09] |
 |  `trg_identificadoruser_first_main`  |       `INSERT`        | `BEFORE` | `ROW` |                   El primer identificador de una persona es el principal                    |   [`RN-01`][rn-01]   |
-| `trg_identificadoruser_protect_main` |       `UPDATE`        | `AFTER`  | `ROW` |           Una persona no anonimizada no puede quedar sin identificador principal            |   [`RN-01`][rn-01]   |
+| `trg_identificadoruser_protect_main` |       `UPDATE`        | `AFTER`  | `ROW` |           Una persona no puede quedar sin identificador principal            |   [`RN-01`][rn-01]   |
 
 ### Notas de diseño
 
@@ -223,77 +218,6 @@ espacios de numeración independientes.
 admite sin verificar. Es una decisión consciente sobre la migración. Las matrices
 existentes tienen cédulas incompletas y CIF con caracteres extraños, y un modelo
 que las rechace obliga a limpiar tres mil filas antes de poder usar el sistema.
-
----
-
-## `politica_privacidad`
-
-Versiones del texto de la política de tratamiento de datos.
-
-- **Régimen:** [Mutable protegida][auditoria], rastreada
-- **Volumen estimado:** < 10 filas
-- **Origen:**
-  > - [`RF-P-07`][rf-p-07]
-
-### Columnas
-
-|      Campo      |      Tipo      | Nulo |                 Descripción                 |
-| :-------------: | :------------: | :--: | :-----------------------------------------: |
-|    `version`    | `varchar(20)`  |  no  |          `<mayor>.<menor>`, única           |
-|    `titulo`     | `varchar(200)` |  no  |                                             |
-|     `texto`     |     `text`     |  no  |                  No vacío                   |
-| `vigente_desde` |     `date`     |  no  |                                             |
-| `vigente_hasta` |     `date`     |  sí  | Nulo = vigente; posterior a `vigente_desde` |
-
-### Unicidad
-
-|              Nombre              |              Definición              |            Propósito             |
-| :------------------------------: | :----------------------------------: | :------------------------------: |
-| `unq_politicaprivacidad_version` |             `(version)`              |                                  |
-| `unq_politicaprivacidad_vigente` | `(true) WHERE vigente_hasta IS NULL` | Exactamente una política vigente |
-
-Publicar una versión nueva cierra la anterior en la misma transacción
-(`PoliticaCreateOperation`).
-
----
-
-## `consentimiento_datos`
-
-La autorización de tratamiento de datos de cada persona. Tiene tres valores
-reales —otorgado, pendiente de verificar, no autorizado— y por eso es un estado
-y no un booleano.
-
-- **Régimen:** [Mutable protegida][auditoria], rastreada
-- **Volumen estimado:** una fila por persona
-- **Origen:**
-  > - [`RF-P-07`][rf-p-07]
-  > - [`RF-A-06`][rf-a-06]
-
-### Columnas
-
-|      Campo      |      Tipo      | Nulo | Predeterminado |                  Descripción                   |
-| :-------------: | :------------: | :--: | :------------: | :--------------------------------------------: |
-|    `user_id`    |     `uuid`     |  no  |                |                 Persona, única                 |
-|  `politica_id`  |     `uuid`     |  no  |                |        Versión de la política aceptada         |
-|   `estado_id`   |     `uuid`     |  no  |                |    Llave foránea a `estado_consentimiento`     |
-|     `canal`     | `varchar(20)`  |  no  |                | `portal` / `formulario_fisico` / `importacion` |
-|  `otorgado_at`  | `timestamptz`  |  sí  |                |                                                |
-|  `retirado_at`  | `timestamptz`  |  sí  |                |   Solo si antes se otorgó (`chk_..._retiro`)   |
-| `evidencia_url` | `varchar(500)` |  no  |      `''`      |         Escaneo del formulario físico          |
-
-### Triggers
-
-|                  Nombre                   |            Evento             | Momento  | Nivel |                     Regla                      |       Origen        |
-| :---------------------------------------: | :---------------------------: | :------: | :---: | :--------------------------------------------: | :-----------------: |
-|  `trg_consentimientodatos_estado_activo`  |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |      El estado asignado debe estar activo      | [Familia][t-estado] |
-| `trg_consentimientodatos_estado_terminal` | `UPDATE` con cambio de estado | `BEFORE` | `ROW` | Un consentimiento retirado no vuelve a cambiar | [Familia][t-estado] |
-
-### Notas de diseño
-
-El retiro exige un `motivo` del ámbito `revocar_consentimiento`, que hoy valida
-el servicio (`retirar_consentimiento`) porque la tabla no guarda el motivo: queda
-en el evento de la tabla rastreada. Si el motivo pasa a ser columna, la
-validación pasa a la familia [motivo de lista cerrada][t-motivo].
 
 ---
 
@@ -441,36 +365,6 @@ perfil con `CASCADE`.
 
 ---
 
-## `acceso_dato_personal`
-
-Quién leyó o exportó datos personales de otra persona. Reemplaza, para lo único
-que importaba de ella, a la `bitacora` genérica del diseño original: el resto de
-los cambios ya lo registran las tablas de eventos ([`D-15`][d-15]). Es el
-equivalente de `AccesoDatoSensible` de hz-api.
-
-- **Régimen:** [`append-only`][auditoria], **alto volumen**
-- **Origen:**
-  > - [`RF-A-50`][rf-a-50]
-
-|       Campo       |      Tipo      | Nulo | Predeterminado |            Descripción            |
-| :---------------: | :------------: | :--: | :------------: | :-------------------------------: |
-|      `tipo`       | `varchar(20)`  |  no  |                |     `lectura` / `exportacion`     |
-|     `user_id`     |     `uuid`     |  no  |                |   Persona cuyos datos se vieron   |
-| `accedido_por_id` |     `uuid`     |  no  |                |  Cuenta que los vio, `RESTRICT`   |
-|     `recurso`     | `varchar(200)` |  no  |                | Ruta o exportación que los expuso |
-|     `detalle`     |     `text`     |  no  |      `''`      |                                   |
-
-|               Índice                |        Definición         |          Propósito           |
-| :---------------------------------: | :-----------------------: | :--------------------------: |
-|    `idx_accesodatopersonal_user`    |  `(user_id, created_at)`  | Quién vio mis datos y cuándo |
-| `brin_accesodatopersonal_createdat` | `(created_at) USING BRIN` |     Purga por retención      |
-
-La escribe el servicio que expone el dato, en la misma transacción que la
-lectura o la exportación nominal; una lectura que no pasa por él no es una
-lectura que la API ofrezca.
-
----
-
 ## Pendiente en este módulo
 
 |             Tabla             |                          Para qué                          |
@@ -487,11 +381,9 @@ lectura que la API ofrezca.
 [d-08]: ../decisiones.md#d-08
 [d-09]: ../decisiones.md#d-09
 [d-12]: ../decisiones.md#d-12
-[d-15]: ../decisiones.md#d-15
 [d-17]: ../decisiones.md#d-17
 [d-19]: ../decisiones.md#d-19
 [rf-a-05]: ../../requerimientos/funcionales/administracion.md#rf-a-05
-[rf-a-06]: ../../requerimientos/funcionales/administracion.md#rf-a-06
 [rf-a-07]: ../../requerimientos/funcionales/administracion.md#rf-a-07
 [rf-a-09]: ../../requerimientos/funcionales/administracion.md#rf-a-09
 [rf-a-10]: ../../requerimientos/funcionales/administracion.md#rf-a-10
@@ -504,7 +396,6 @@ lectura que la API ofrezca.
 [rf-p-03]: ../../requerimientos/funcionales/participantes.md#rf-p-03
 [rf-p-05]: ../../requerimientos/funcionales/participantes.md#rf-p-05
 [rf-p-06]: ../../requerimientos/funcionales/participantes.md#rf-p-06
-[rf-p-07]: ../../requerimientos/funcionales/participantes.md#rf-p-07
 [rf-p-08]: ../../requerimientos/funcionales/participantes.md#rf-p-08
 [rf-p-09]: ../../requerimientos/funcionales/participantes.md#rf-p-09
 [rf-p-10]: ../../requerimientos/funcionales/participantes.md#rf-p-10

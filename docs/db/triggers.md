@@ -263,8 +263,8 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 
 |             Trigger             |                                                            Tablas                                                             |
 | :-----------------------------: | :---------------------------------------------------------------------------------------------------------------------------: |
-|   `trg_<tabla>_estado_activo`   | `rudiuser`, `consentimientodatos`, `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta` |
-|  `trg_<tabla>_estado_terminal`  |                                                        Las mismas ocho                                                        |
+|   `trg_<tabla>_estado_activo`   | `rudiuser`, `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta` |
+|  `trg_<tabla>_estado_terminal`  |                                                        Las mismas siete                                                        |
 | `trg_<tabla>_transicion_valida` |                                   `actividad`, `inscripcion`, `participacion`, `propuesta`                                    |
 | `trg_<tabla>_estado_coherente`  |                  `actividad`, `inscripcion`, `participacion`, `asignacionmentor`, `constancia`, `propuesta`                   |
 |      `trg_<tabla>_motivo`       |                                                     7 tablas, ver arriba                                                      |
@@ -272,14 +272,13 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 
 ### Persona y perfiles
 
-`trg_rudiuser_anonimizacion`, `trg_rudiuser_estado`,
 `trg_rudiuser_fechanacimiento`, `trg_rudiuser_sync_active`,
 `trg_rudiuser_profile`, `trg_identificadoruser_regex`,
 `trg_identificadoruser_first_main`, `trg_identificadoruser_protect_main`,
 `trg_estudianteprofile_dominio`, `trg_estudianteprofile_carrera`,
 `trg_apiuser_email_domain_check`, `trg_estudiantecarrera_nivel`,
 `trg_estudiantecarrera_carrera`, `trg_mentorcertificacion_year`,
-`trg_parametro_valor_tipo`, `trg_plantillamensaje_variables_*_integrity`,
+`trg_parametro_valor_tipo`,
 `trg_normalize_tipoidentificador` y
 `trg_tipoidentificador_test_posix_validity`. Fichas en [`Perfiles`][perfiles] y
 [`Catálogos`][catalogos].
@@ -340,8 +339,8 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 
         El correo no puede participar de un `COMMIT`. Un trigger que lo
         enviara convertiría un fallo del proveedor en un fallo de la
-        escritura. La notificación se encola en la transacción y se envía
-        después ([`Notificaciones`][notificaciones]).
+        escritura. El correo se programa con `on_commit` y sale solo si la
+        transacción se confirma.
 
     === "**Sin evento de escritura que lo dispare**"
 
@@ -368,7 +367,6 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 [puntos]: modulos/puntos.md
 [convenciones-criterios]: convenciones.md#criterios-de-invariantes
 [convenciones-nomenclatura]: convenciones.md#nomenclatura
-[notificaciones]: modulos/notificaciones.md
 [procesos]: procesos.md
 [d-02]: decisiones.md#d-02
 [d-08]: decisiones.md#d-08

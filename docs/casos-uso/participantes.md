@@ -48,7 +48,6 @@ icon: lucide/users-round
   > - [`RF-P-01`][rf-p-01]
   > - [`RF-P-02`][rf-p-02]
   > - [`RF-P-03`][rf-p-03]
-  > - [`RF-P-07`][rf-p-07]
   > - [`RF-P-08`][rf-p-08]
 
 **Flujo principal**
@@ -56,8 +55,7 @@ icon: lucide/users-round
 1. El visitante elige el perfil de estudiante UAM.
 2. Introduce su CIF, datos personales, correo institucional y contraseña.
 3. Elige carrera y año; el sistema deriva la facultad de la carrera.
-4. Lee el aviso de privacidad vigente y otorga su consentimiento.
-5. El sistema crea la cuenta, guarda la versión del aviso aceptada y envía el enlace de verificación.
+4. El sistema crea la cuenta y envía el enlace de verificación.
 
 !!! example "**Alternativas**"
 
@@ -74,13 +72,6 @@ icon: lucide/users-round
 
         El sistema lo rechaza para este perfil e indica que un correo personal
         corresponde al perfil de participante externo.
-
-    === "**4a**"
-
-        **La persona no otorga el consentimiento**
-
-        El sistema no crea la cuenta y explica que sin autorización no puede
-        registrar sus datos ni su participación.
 
 - **Postcondición:** Existe una cuenta pendiente de verificación de correo.
 
@@ -100,7 +91,7 @@ icon: lucide/users-round
 1. El visitante elige el perfil de participante externo.
 2. Introduce cédula, pasaporte o carné de residencia, datos personales, correo y contraseña.
 3. Elige su institución de procedencia del catálogo y describe a qué se dedica.
-4. Otorga el consentimiento y el sistema crea la cuenta.
+4. El sistema crea la cuenta.
 
 !!! example "**Alternativas**"
 
@@ -259,7 +250,7 @@ icon: lucide/users-round
 > **Inscribirse en una actividad**
 
 - **Actor:** [Participante][act-participante]
-- **Precondición:** Correo verificado, consentimiento vigente y ventana abierta
+- **Precondición:** Correo verificado, perfil declarado y ventana abierta
 - **Requerimientos:**
   > - [`RF-P-16`][rf-p-16]
   > - [`RF-P-17`][rf-p-17]
@@ -291,13 +282,6 @@ icon: lucide/users-round
         **La cuenta no tiene el correo verificado**
 
         El sistema lo impide y ofrece reenviar el enlace de verificación.
-
-    === "**2d**"
-
-        **El consentimiento fue retirado**
-
-        El sistema lo impide y explica que la inscripción requiere autorización
-        vigente para el tratamiento de sus datos.
 
 - **Postcondición:** La persona consta inscrita, con lugar o en lista de espera.
 
@@ -537,7 +521,6 @@ icon: lucide/users-round
 [rf-p-03]: ../requerimientos/funcionales/participantes.md#rf-p-03
 [rf-p-04]: ../requerimientos/funcionales/participantes.md#rf-p-04
 [rf-p-05]: ../requerimientos/funcionales/participantes.md#rf-p-05
-[rf-p-07]: ../requerimientos/funcionales/participantes.md#rf-p-07
 [rf-p-08]: ../requerimientos/funcionales/participantes.md#rf-p-08
 [rf-p-09]: ../requerimientos/funcionales/participantes.md#rf-p-09
 [rf-p-10]: ../requerimientos/funcionales/participantes.md#rf-p-10

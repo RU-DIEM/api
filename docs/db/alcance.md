@@ -66,8 +66,7 @@ Las cuatro fuerzas que dominan el diseño:
     `importacion`, `importacion_fila` y `exportacion` del diseño original no
     existen todavía. El origen `importacion` sí está en `rudi_user.origen`,
     `inscripcion.origen` y los estados con origen, de modo que la herramienta,
-    cuando exista, escribe en las mismas tablas que la API. Quién descargó datos
-    personales lo registra `acceso_dato_personal`.
+    cuando exista, escribe en las mismas tablas que la API.
 
 ---
 
@@ -110,7 +109,6 @@ destino. Cada módulo es una app de Django.
 |            **`Puntos`**            |        `rudi_puntos`         | Estados, Catálogos, Perfiles, Actividades, Participación |
 |         **`Constancias`**          |      `rudi_constancias`      |       Estados, Catálogos, Perfiles, Participación        |
 |          **`Portafolio`**          |      `rudi_portafolio`       |        Estados, Catálogos, Perfiles, Actividades         |
-|        **`Notificaciones`**        |    `rudi_notificaciones`     |                   Catálogos, Perfiles                    |
 |          **`Analítica`**           |       `rudi_analitica`       |                         Perfiles                         |
 
 **`Estados`** y **`Catálogos`** son hojas del grafo: no referencian a nadie y

@@ -19,7 +19,7 @@ que había seleccionado.
 
 ## Participante
 
-> **Persona con cuenta verificada y consentimiento otorgado**
+> **Persona con cuenta verificada y un perfil declarado**
 >
 > > **Deriva de:** [`Visitante`](#visitante)
 
@@ -93,18 +93,3 @@ El perfil no se autoasigna: la persona lo solicita y la DIEM lo confirma. Un
 mentor sin asignaciones confirmadas es un expediente disponible, no un
 acompañamiento en curso.
 
-## Participante sin consentimiento vigente
-
-> **Cuenta que existe pero no puede operar**
->
-> > **Deriva de:** [`Participante`](#participante)
-
-Conserva el acceso, su historial y sus constancias ya emitidas, pero no puede
-inscribirse ni recibir comunicaciones no esenciales, y queda fuera de los
-reportes nominales. Ocurre en tres casos: consentimiento nunca otorgado, retirado
-por la persona, o pendiente de verificar en un registro importado desde las
-matrices históricas.
-
-Las participaciones que la persona ya acumuló siguen contando en los agregados de
-los años en que ocurrieron. Retirarlas alteraría reportes ya cerrados y sería una
-respuesta desproporcionada a un consentimiento retirado.

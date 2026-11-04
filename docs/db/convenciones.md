@@ -309,7 +309,7 @@ Cada régimen corresponde a una clase base del template. Elegir la clase base
         - `UPDATE` y `DELETE` están bloqueados por un único trigger
           (`trg_append_only`).
         - No lleva tabla de eventos: la tabla ya es su propio historial.
-        - Es el régimen de `indicador_periodo` y `acceso_dato_personal`.
+        - Es el régimen de `indicador_periodo`.
 
     === "**Mutable protegida**"
 
@@ -341,26 +341,24 @@ método, ruta). Es el historial del sistema: no hay `bitacora` ni tablas
 
 !!! warning "Sobre el `DELETE` de la persona"
 
-    Ninguna ruta del sistema borra una persona: la baja es anonimización, por
-    [`RF-A-50`][rf-a-50], y `trg_protect_delete` la respalda en el motor.
+    Ninguna ruta del sistema borra una persona, y `trg_protect_delete` lo
+    respalda en el motor.
 
 ---
 
 ## Volumetría y retención
 
 Una tabla se declara **de alto volumen** en su ficha cuando su crecimiento es
-proporcional al tráfico y no al número de entidades de negocio:
-`notificacion`, `acceso_dato_personal` y las tablas de eventos.
+proporcional al tráfico y no al número de entidades de negocio: hoy, solo las
+tablas de eventos.
 
-Todas solo crecen y ninguna es referenciada por otra tabla. Las del dominio
-llevan su columna de retención indexada con [`BRIN`][pg-brin]; las de eventos
-traen del template un índice B-tree sobre `pgh_created_at`, que además sirve a
-la consulta de historial por fecha.
+Solo crecen y ninguna es referenciada por otra tabla. Traen del template un
+índice B-tree sobre `pgh_created_at`, que además sirve a la consulta de
+historial por fecha. Una tabla de dominio de alto volumen llevaría su columna de
+retención indexada con [`BRIN`][pg-brin].
 
 |         Tabla          | Columna de retención | Índice |
 | :--------------------: | :------------------: | :----: |
-|     `notificacion`     |     `created_at`     | `BRIN` |
-| `acceso_dato_personal` |     `created_at`     | `BRIN` |
 |   Tablas de eventos    |   `pgh_created_at`   | B-tree |
 
 ### _¿Por qué BRIN y no B-tree?_
@@ -392,4 +390,3 @@ volumen no aprieta.
 [d-21]: decisiones.md#d-21
 [pghistory]: https://django-pghistory.readthedocs.io/
 [rf-a-48]: ../requerimientos/funcionales/administracion.md#rf-a-48
-[rf-a-50]: ../requerimientos/funcionales/administracion.md#rf-a-50

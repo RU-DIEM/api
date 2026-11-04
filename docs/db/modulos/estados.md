@@ -168,10 +168,10 @@ forma base.
 
 ### Variante con origen
 
-`estado_consentimiento` y `estado_inscripcion` tienen **un estado inicial por
+`estado_inscripcion` tiene **un estado inicial por
 origen** del registro (`usuario`, `sistema`, `importacion`): una inscripción
 hecha por la persona nace `pendiente`, una importada de las matrices nace
-`confirmada`. Heredan de `RudiSourceAwareEstado`, que agrega `source` y cambia
+`confirmada`. Hereda de `RudiSourceAwareEstado`, que agrega `source` y cambia
 `unq_<estado>_initial` por estas reglas:
 
 ```postgresql
@@ -256,8 +256,7 @@ cada uno, que se suman a los de la forma base.
 
 |          Modelo          |  Transiciones   |                            Atributos semánticos                            |                         Reglas entre atributos                         |
 | :----------------------: | :-------------: | :------------------------------------------------------------------------: | :--------------------------------------------------------------------: |
-|     `EstadoRudiUser`     |       no        | `allow_ingreso`, `allow_inscripcion`, `visible_reportes`, `require_motivo` |                 `allow_inscripcion` ⇒ `allow_ingreso`                  |
-|  `EstadoConsentimiento`  | no (con origen) |                   `allow_reporte`, `allow_comunicacion`                    |                                                                        |
+|     `EstadoRudiUser`     |       no        | `allow_ingreso`, `allow_inscripcion`, `require_motivo`                     |                 `allow_inscripcion` ⇒ `allow_ingreso`                  |
 |    `EstadoActividad`     |       sí        |             `public`, `allow_inscripcion`, `allow_validacion`              |    `allow_inscripcion` ⇒ `public`<br/>`allow_validacion` ⇒ `public`    |
 |   `EstadoInscripcion`    | sí (con origen) |                   `consume_cupo`, `allow_participacion`                    | `consume_cupo` ⊥ `terminal`<br/>`allow_participacion` ⇒ `consume_cupo` |
 |  `EstadoParticipacion`   |       sí        |               `efectiva`, `allow_puntos`, `allow_constancia`               |    `allow_puntos` ⇒ `efectiva`<br/>`allow_constancia` ⇒ `efectiva`     |
@@ -282,8 +281,7 @@ igual, por actor.
 
 |          Dominio           |                                                                      Estados                                                                       |
 | :------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------: |
-|     `estado_rudiuser`      |                 `pendiente_verificacion` (inicial), `verificada`, `activa`, `suspendida` (exige motivo), `anonimizada` (terminal)                  |
-|  `estado_consentimiento`   | `otorgado` (inicial de `usuario`), `pendiente_verificar` (inicial de `sistema`), `no_autorizado` (inicial de `importacion`), `retirado` (terminal) |
+|     `estado_rudiuser`      |                 `pendiente_verificacion` (inicial), `verificada`, `activa`, `suspendida` (exige motivo)                                             |
 |     `estado_actividad`     |                                `borrador` (inicial), `publicada`, `en_curso`, `finalizada`, `cancelada` (terminal)                                 |
 |    `estado_inscripcion`    |            `pendiente` (inicial de `usuario`), `confirmada` (inicial de `sistema`), `en_espera`, `cancelada` y `rechazada` (terminales)            |
 |   `estado_participacion`   |                   `registrada` (inicial), `en_curso`, `finalizada` y `no_completo` (efectivas), `retirada`, `anulada` (terminal)                   |
@@ -295,12 +293,8 @@ igual, por actor.
 por eso exige al menos un perfil (`trg_rudiuser_profile`). Confirmar el correo
 lleva a la persona a `verificada`; declarar su primer perfil la lleva a `activa`.
 
-La lista de espera promueve a `pendiente`, no a `confirmada`: la persona recibe
-el aviso y la DIEM confirma, por la transición de `sistema` `en_espera` ⇒
+La lista de espera promueve a `pendiente`, no a `confirmada`: la DIEM confirma, por la transición de `sistema` `en_espera` ⇒
 `pendiente`.
-
-`estado_rudiuser.anonimizada` es terminal, y entrar en ella fija
-`rudi_user.anonimizado_at` (`trg_rudiuser_estado`).
 
 ### Los tres atributos que evitan la mayor parte de los `CASE`
 

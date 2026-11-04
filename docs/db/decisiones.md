@@ -43,7 +43,7 @@ resolver.
 La separación entre cuenta y persona no es duplicación. La cuenta es del
 subsistema de autenticación del template (verificación de correo, contraseñas,
 JWT, permisos) y la persona es del dominio: su ciclo de vida
-(`estado_rudiuser`), su origen y su anonimización no le importan al login. Todo
+(`estado_rudiuser`) y su origen no le importan al login. Todo
 el dominio referencia a `RudiUser`, nunca a `ApiUser`, salvo para nombrar al
 actor de una acción administrativa (`verificado_por`, `confirmado_por`).
 

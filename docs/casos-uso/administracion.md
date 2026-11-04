@@ -752,13 +752,6 @@ icon: lucide/folder-lock
         Queda rechazada con ese motivo. La importación no crea catálogos: eso
         convertiría cada error de escritura en una entrada nueva.
 
-    === "**3a**"
-
-        **El archivo carece de la autorización de tratamiento de datos**
-
-        Las personas se crean con consentimiento pendiente de verificar y quedan
-        fuera de los reportes nominales hasta resolverlo.
-
 - **Postcondición:** Los datos históricos quedan en el sistema con rastro de su origen.
 
 [act-admin]: ../actores/administracion.md#administrador-diem

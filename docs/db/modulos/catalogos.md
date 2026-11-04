@@ -5,7 +5,7 @@ icon: lucide/sliders-horizontal
 # Catálogos y parámetros
 
 Datos que la DIEM gobierna sin desplegar código: las listas administrables de
-las matrices, los parámetros del motor, los motivos y las plantillas de mensaje.
+las matrices, los parámetros del motor y los motivos.
 Viven en la app `rudi_catalogos`.
 
 Las tablas de estado siguen el mismo principio pero tienen su propia página:
@@ -20,7 +20,6 @@ enumeraciones: [`Taxonomías`][taxonomias].
 - [`RF-A-14`][rf-a-14]
 - [`RF-A-29`][rf-a-29]
 - [`RF-A-48`][rf-a-48]
-- [`RF-P-04`][rf-p-04]
 - [`RF-P-06`][rf-p-06]
 
 ---
@@ -181,8 +180,7 @@ CHECK (
     'cancelacion_inscripcion',
     'cierre_propuesta',
     'rechazo_mentoria',
-    'rechazo_importacion',
-    'revocar_consentimiento'
+    'rechazo_importacion'
   )
 )
 
@@ -219,52 +217,6 @@ referencia, junto con `require_descripcion`.
 —_conflicto de horario_, _ya no me interesa_— no son los mismos que registra la
 administración —_no cumple requisitos_, _duplicado_—, y mezclarlos en un solo
 selector produciría datos inservibles para los reportes.
-
----
-
-## `plantilla_mensaje`
-
-Textos de los correos que envía el sistema, editables sin desplegar.
-
-- **Régimen:** [Mutable rastreada][auditoria]
-- **Volumen estimado:** ~10 filas
-- **Origen:**
-  > - [`RF-P-04`][rf-p-04]
-  > - [`RF-A-35`][rf-a-35]
-
-### Columnas
-
-No lleva `descripcion`.
-
-|    Campo    |      Tipo       | Nulo | Predeterminado |              Descripción               |
-| :---------: | :-------------: | :--: | :------------: | :------------------------------------: |
-|  `asunto`   | `varchar(200)`  |  no  |                |          Admite sustituciones          |
-|  `cuerpo`   |     `text`      |  no  |                |    Cuerpo con marcadores `{campo}`     |
-| `variables` | `varchar(50)[]` |  no  |      `{}`      | Marcadores admitidos en esta plantilla |
-
-### Constraints
-
-```postgresql
-CONSTRAINT chk_plantillamensaje_cuerpo
-CHECK (length(cuerpo) BETWEEN 1 AND 8000)
-```
-
-### Triggers
-
-|                      Nombre                       |                    Evento                    | Momento  | Nivel |                                         Regla                                         |        Origen        |
-| :-----------------------------------------------: | :------------------------------------------: | :------: | :---: | :-----------------------------------------------------------------------------------: | :------------------: |
-| `trg_plantillamensaje_variables_insert_integrity` |                   `INSERT`                   | `BEFORE` | `ROW` | Toda variable declarada aparece en el texto, y todo marcador del texto está declarado | [`RF-P-04`][rf-p-04] |
-| `trg_plantillamensaje_variables_update_integrity` | `UPDATE` de `asunto`, `cuerpo` o `variables` | `BEFORE` | `ROW` |                                    La misma regla                                     | [`RF-P-04`][rf-p-04] |
-
-El trigger evita el fallo más silencioso de este tipo de tabla: una plantilla
-guardada con `{nombre_completo}` donde el sistema envía `{nombre}` no falla al
-guardarse, falla al enviarse, y el correo sale con el marcador literal en el
-cuerpo.
-
-### Plantillas sembradas
-
-`verificacion_email`, `recuperacion_password` e `invitacion_administrativa`,
-las tres que usa hoy el flujo de cuentas.
 
 ---
 
@@ -352,9 +304,7 @@ sino `nombre`, y no llevan tabla de eventos porque no cambian.
 [rf-a-13]: ../../requerimientos/funcionales/administracion.md#rf-a-13
 [rf-a-14]: ../../requerimientos/funcionales/administracion.md#rf-a-14
 [rf-a-29]: ../../requerimientos/funcionales/administracion.md#rf-a-29
-[rf-a-35]: ../../requerimientos/funcionales/administracion.md#rf-a-35
 [rf-a-48]: ../../requerimientos/funcionales/administracion.md#rf-a-48
 [rf-p-03]: ../../requerimientos/funcionales/participantes.md#rf-p-03
-[rf-p-04]: ../../requerimientos/funcionales/participantes.md#rf-p-04
 [rf-p-06]: ../../requerimientos/funcionales/participantes.md#rf-p-06
 [rf-p-19]: ../../requerimientos/funcionales/participantes.md#rf-p-19

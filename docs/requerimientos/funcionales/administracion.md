@@ -552,6 +552,6 @@ actualizado y lo rechazado con su motivo. Una fila rechazada no detiene la carga
 
 Participaciones, movimientos de puntos, constancias, bitácora e indicadores
 cerrados no admiten borrado desde ninguna interfaz ni por ningún rol. La
-corrección se hace por anulación con motivo, conservando el registro original. La
-baja de una persona anonimiza sus datos personales manteniendo sus participaciones
-contabilizadas, porque retirarlas alteraría los reportes de años ya cerrados.
+corrección se hace por anulación con motivo, conservando el registro original. Una
+persona tampoco se borra: sus participaciones siguen contabilizadas, porque
+retirarlas alteraría los reportes de años ya cerrados.

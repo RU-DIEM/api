@@ -66,10 +66,8 @@ las humanas, la bitácora perdería la mitad de su valor.
 
 > **Servicio del que el sistema depende para verificar identidad**
 
-Entrega los correos de verificación, recuperación, invitación, promoción desde
-lista de espera y notificación de constancia emitida. No inicia interacciones:
-responde a las del sistema y devuelve acuses que alimentan el estado de cada
-notificación.
+Entrega los correos de verificación, recuperación e invitación. No inicia
+interacciones: responde a las del sistema.
 
 Su indisponibilidad bloquea el alta de cuentas nuevas, porque
 [`RF-P-04`][rf-p-04] hace del correo verificado la condición para inscribirse. Es

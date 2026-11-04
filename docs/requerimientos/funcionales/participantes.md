@@ -79,12 +79,10 @@ indumentaria, y el formulario lo explica en lugar de pedirla sin motivo.
 
 > **Consentimiento de tratamiento de datos**
 
-El registro presenta el aviso de privacidad vigente y exige una decisión
-explícita antes de guardar. El sistema almacena la versión concreta del aviso que
-la persona aceptó, el instante y el canal. Sin consentimiento vigente la cuenta
-existe pero no aparece en reportes nominales ni recibe comunicaciones no
-esenciales. La persona puede retirar el consentimiento desde su perfil, lo que
-inicia el proceso de baja descrito en [`RF-A-50`][rf-a-50].
+!!! warning "Retirado del alcance"
+
+    El sistema no gestiona aviso de privacidad, consentimiento de tratamiento de
+    datos ni anonimización. Se conserva el número para no romper referencias.
 
 ### RF-P-08
 
@@ -168,8 +166,8 @@ inscrita y en qué estado.
 
 > **Inscripción**
 
-Una acción desde la ficha, disponible solo con la cuenta verificada y el
-consentimiento otorgado. La inscripción registra el instante y queda pendiente o
+Una acción desde la ficha, disponible solo con la cuenta verificada y un perfil
+declarado. La inscripción registra el instante y queda pendiente o
 confirmada según lo que defina la actividad. El sistema muestra de inmediato el
 resultado, incluida la posición en lista de espera cuando corresponde.
 
@@ -295,4 +293,3 @@ El mentor registra observaciones sobre los equipos que acompañó y adjunta el
 enlace de evidencia de su acompañamiento. Estas observaciones son visibles para
 la administración y para el propio mentor, nunca para los demás participantes.
 
-[rf-a-50]: administracion.md#rf-a-50

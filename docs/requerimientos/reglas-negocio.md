@@ -184,19 +184,10 @@ borran. Se corrigen anulando con motivo y conservando el registro original.
 
 > **El consentimiento se guarda versionado, no como un sí**
 
-El sistema almacena qué versión del aviso de privacidad aceptó cada persona y
-cuándo. Un consentimiento retirado o nunca otorgado deja a la persona fuera de
-los reportes nominales y de las comunicaciones no esenciales, sin borrar sus
-participaciones.
+!!! warning "Retirada del alcance"
 
-- **Mecanismo:** `politica_privacidad` versionada y `consentimiento_datos` con estado propio
-- **Origen:** [`RF-P-07`][rf-p-07]
-
-El campo _autorización para tratamiento de datos_ de la matriz de estudiantes
-tiene tres valores —documentada, pendiente de verificar y no autorizada— y la
-propia matriz advierte que no sustituye al formulario ni al aviso de privacidad.
-Guardar solo ese estado sin la versión del aviso reproduce el problema en el
-sistema nuevo.
+    El sistema ya no gestiona aviso de privacidad ni consentimiento de
+    tratamiento de datos. Se conserva el número para no romper referencias.
 
 ## RN-18
 
@@ -233,7 +224,6 @@ la DIEM no puede explicar por qué la misma consulta da dos cifras distintas.
 [rf-a-50]: funcionales/administracion.md#rf-a-50
 [rf-p-01]: funcionales/participantes.md#rf-p-01
 [rf-p-02]: funcionales/participantes.md#rf-p-02
-[rf-p-07]: funcionales/participantes.md#rf-p-07
 [rf-p-08]: funcionales/participantes.md#rf-p-08
 [rf-p-09]: funcionales/participantes.md#rf-p-09
 [rf-p-17]: funcionales/participantes.md#rf-p-17
