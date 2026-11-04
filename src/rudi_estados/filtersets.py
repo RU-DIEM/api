@@ -8,6 +8,7 @@ from rudi_estados.models import (
     EstadoActividad,
     EstadoAsignacionMentor,
     EstadoConstancia,
+    EstadoEquipoFase,
     EstadoInscripcion,
     EstadoParticipacion,
     EstadoPropuesta,
@@ -80,6 +81,15 @@ class EstadoParticipacionFilterSet(RudiEstadoFilterSet):
     class Meta(RudiEstadoFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
         fields: Sequence[str] = ()
         model: type[Model] = EstadoParticipacion
+
+
+########################################################################################
+
+
+class EstadoEquipoFaseFilterSet(RudiEstadoFilterSet):
+    class Meta(RudiEstadoFilterSet.Meta):  # ty: ignore[invalid-attribute-override]
+        fields: Sequence[str] = ()
+        model: type[Model] = EstadoEquipoFase
 
 
 ########################################################################################

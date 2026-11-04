@@ -6,11 +6,13 @@ from rudi_estados.models import (
     EstadoActividad,
     EstadoAsignacionMentor,
     EstadoConstancia,
+    EstadoEquipoFase,
     EstadoInscripcion,
     EstadoParticipacion,
     EstadoPropuesta,
     EstadoRudiUser,
     TransicionEstadoActividad,
+    TransicionEstadoEquipoFase,
     TransicionEstadoInscripcion,
     TransicionEstadoParticipacion,
     TransicionEstadoPropuesta,
@@ -288,6 +290,40 @@ PROPUESTA_TRANSICIONES: Final[Sequence[tuple[str, str, str, bool]]] = (
 
 ########################################################################################
 
+EQUIPO_FASE_ESTADOS: Final[Sequence[dict]] = (
+    {"codigo": "en_curso", "etiqueta": "En curso", "initial": True},
+    {"codigo": "revision_manual", "etiqueta": "Revisión manual"},
+    {"codigo": "en_pausa", "etiqueta": "En pausa"},
+    {"codigo": "aprobada", "etiqueta": "Aprobada", "terminal": True},
+    {
+        "codigo": "aprobada_excepcion",
+        "etiqueta": "Aprobada con excepción",
+        "terminal": True,
+    },
+    {"codigo": "no_continua", "etiqueta": "No continúa", "terminal": True},
+)
+
+EQUIPO_FASE_TRANSICIONES: Final[Sequence[tuple[str, str, str, bool]]] = (
+    ("en_curso", "revision_manual", ADMIN, False),
+    ("revision_manual", "en_curso", ADMIN, False),
+    ("en_pausa", "en_curso", ADMIN, False),
+    *(
+        (desde, hasta, ADMIN, require_motivo)
+        for desde in ("en_curso", "revision_manual")
+        for hasta, require_motivo in (
+            ("aprobada", False),
+            ("aprobada_excepcion", True),
+            ("en_pausa", True),
+        )
+    ),
+    *(
+        (desde, "no_continua", ADMIN, True)
+        for desde in ("en_curso", "revision_manual", "en_pausa")
+    ),
+)
+
+########################################################################################
+
 
 @register_structural(app_label="rudiestados", name="estados")
 def seed_estados() -> None:
@@ -301,6 +337,12 @@ def seed_estados() -> None:
             TransicionEstadoActividad,
             ACTIVIDAD_ESTADOS,
             ACTIVIDAD_TRANSICIONES,
+        ),
+        (
+            EstadoEquipoFase,
+            TransicionEstadoEquipoFase,
+            EQUIPO_FASE_ESTADOS,
+            EQUIPO_FASE_TRANSICIONES,
         ),
         (
             EstadoInscripcion,

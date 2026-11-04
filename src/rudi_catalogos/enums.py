@@ -18,6 +18,9 @@ class MotivoAmbitoTypes(TextChoices):
     NULL_PARTICIPACION = "anulacion_participacion"
     CANCEL_ACTIVIDAD = "cancelacion_actividad"
     CANCEL_INSCRIPCION = "cancelacion_inscripcion"
+    EXCEPCION_FASE = "excepcion_fase"
+    NO_CONTINUA_EQUIPO = "no_continua_equipo"
+    PAUSA_FASE = "pausa_fase"
     REJECT_MENTORIA = "rechazo_mentoria"
     REJECT_IMPORT = "rechazo_importacion"
 

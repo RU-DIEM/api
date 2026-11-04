@@ -5,6 +5,7 @@ from rudi_estados.filtersets import (
     EstadoActividadFilterSet,
     EstadoAsignacionMentorFilterSet,
     EstadoConstanciaFilterSet,
+    EstadoEquipoFaseFilterSet,
     EstadoInscripcionFilterSet,
     EstadoParticipacionFilterSet,
     EstadoPropuestaFilterSet,
@@ -61,6 +62,10 @@ class EstadoParticipacionGet(RudiEstadoGet):
     allow_puntos: bool
 
 
+class EstadoEquipoFaseGet(RudiEstadoGet):
+    pass
+
+
 class EstadoPropuestaGet(RudiEstadoGet):
     vigente: bool
     allow_portafolio: bool
@@ -88,6 +93,11 @@ EstadoAsignacionMentorFilterAllQuery = build_filter_query(
 EstadoConstanciaFilterAllQuery = build_filter_query(
     UnpaginatedFilterQuery,
     EstadoConstanciaFilterSet,
+)
+
+EstadoEquipoFaseFilterAllQuery = build_filter_query(
+    UnpaginatedFilterQuery,
+    EstadoEquipoFaseFilterSet,
 )
 
 EstadoInscripcionFilterAllQuery = build_filter_query(

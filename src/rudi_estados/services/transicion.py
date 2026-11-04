@@ -7,6 +7,7 @@ from api_exceptions.errors import NotFoundError
 from rudi_estados.enums import ActorTypes
 from rudi_estados.models import (
     TransicionEstadoActividad,
+    TransicionEstadoEquipoFase,
     TransicionEstadoInscripcion,
     TransicionEstadoParticipacion,
     TransicionEstadoPropuesta,
@@ -27,6 +28,7 @@ if TYPE_CHECKING:
 
 TRANSICIONES: dict[str, type[RudiTransicion]] = {
     "actividad": TransicionEstadoActividad,
+    "equipo_fase": TransicionEstadoEquipoFase,
     "inscripcion": TransicionEstadoInscripcion,
     "participacion": TransicionEstadoParticipacion,
     "propuesta": TransicionEstadoPropuesta,

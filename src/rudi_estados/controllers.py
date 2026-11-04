@@ -8,6 +8,7 @@ from rudi_estados.filtersets import (
     EstadoActividadFilterSet,
     EstadoAsignacionMentorFilterSet,
     EstadoConstanciaFilterSet,
+    EstadoEquipoFaseFilterSet,
     EstadoInscripcionFilterSet,
     EstadoParticipacionFilterSet,
     EstadoPropuestaFilterSet,
@@ -17,6 +18,7 @@ from rudi_estados.models import (
     EstadoActividad,
     EstadoAsignacionMentor,
     EstadoConstancia,
+    EstadoEquipoFase,
     EstadoInscripcion,
     EstadoParticipacion,
     EstadoPropuesta,
@@ -29,6 +31,8 @@ from rudi_estados.schemas import (
     EstadoAsignacionMentorGet,
     EstadoConstanciaFilterAllQuery,
     EstadoConstanciaGet,
+    EstadoEquipoFaseFilterAllQuery,
+    EstadoEquipoFaseGet,
     EstadoInscripcionFilterAllQuery,
     EstadoInscripcionGet,
     EstadoParticipacionFilterAllQuery,
@@ -177,6 +181,34 @@ class EstadoParticipacionListAllController(
         EstadoParticipacionFilterAllQuery,
         EstadoParticipacionGet,
         list[EstadoParticipacionGet],
+    ],
+):
+    pass
+
+
+########################################################################################
+
+
+class EstadoEquipoFaseDetailController(
+    ReadOnlyMixin,
+    ModelReadOnlyDetailController[
+        CustomPydanticFastSerializer,
+        EstadoEquipoFase,
+        EstadoEquipoFaseGet,
+    ],
+):
+    pass
+
+
+class EstadoEquipoFaseListAllController(
+    ReadOnlyMixin,
+    ModelListAllController[
+        CustomPydanticFastSerializer,
+        EstadoEquipoFase,
+        EstadoEquipoFaseFilterSet,
+        EstadoEquipoFaseFilterAllQuery,
+        EstadoEquipoFaseGet,
+        list[EstadoEquipoFaseGet],
     ],
 ):
     pass

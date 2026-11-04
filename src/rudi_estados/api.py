@@ -10,6 +10,8 @@ from rudi_estados.controllers import (
     EstadoAsignacionMentorListAllController,
     EstadoConstanciaDetailController,
     EstadoConstanciaListAllController,
+    EstadoEquipoFaseDetailController,
+    EstadoEquipoFaseListAllController,
     EstadoInscripcionDetailController,
     EstadoInscripcionListAllController,
     EstadoParticipacionDetailController,
@@ -55,6 +57,15 @@ router: Final[Router] = Router(
         route_controller(
             ctrl=EstadoConstanciaListAllController,
             endpoint="estados/constancia/all",
+        ),
+        route_controller(
+            ctrl=EstadoEquipoFaseDetailController,
+            endpoint="estados/equipo-fase",
+            instance_param=("uuid", "id"),
+        ),
+        route_controller(
+            ctrl=EstadoEquipoFaseListAllController,
+            endpoint="estados/equipo-fase/all",
         ),
         route_controller(
             ctrl=EstadoInscripcionDetailController,
