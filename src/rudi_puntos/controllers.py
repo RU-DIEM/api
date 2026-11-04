@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from dmr import Body, modify
 
-from api_auth.services.permissions import T_CHANGE_PERM
+from api_auth.services.permissions import T_CHANGE_PERM, T_VIEW_PERM
 from api_core.controllers.mixins import OpenReadMixin
 from api_core.controllers.models import (
     ModelController,
@@ -23,10 +23,12 @@ from rudi_core.services import ejecutar
 from rudi_puntos.filtersets import MovimientoPuntoFilterSet, ReglaPuntuacionFilterSet
 from rudi_puntos.models import MovimientoPunto, ReglaPuntuacion
 from rudi_puntos.schemas import (
+    FaseAccionPost,
     MovimientoPuntoFilterQuery,
     MovimientoPuntoGet,
     MovimientoPuntoPost,
     MovimientoRevertirPost,
+    PrevisualizacionFaseGet,
     ReglaPuntuacionFilterAllQuery,
     ReglaPuntuacionFilterQuery,
     ReglaPuntuacionGet,
@@ -39,6 +41,7 @@ from rudi_puntos.services import (
     ReglaPuntuacionCreateOperation,
     ReglaPuntuacionUpdateOperation,
     ajustar_puntos,
+    previsualizar_fase,
     revertir_movimiento,
     saldo,
 )
@@ -188,6 +191,27 @@ class MiSaldoController(
         return SaldoGet(**await ejecutar(saldo, user_id=persona.pk))
 
 
+class PrevisualizarFaseController(
+    ModelController[
+        CustomPydanticFastSerializer,
+        ReglaPuntuacion,
+        PrevisualizacionFaseGet,
+    ],
+):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {
+        HTTPMethod.POST: (T_VIEW_PERM,)
+    }
+
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[FaseAccionPost]) -> PrevisualizacionFaseGet:
+        return self.schema(
+            **await ejecutar(
+                previsualizar_fase,
+                equipo_fase_id=parsed_body.equipo_fase_id,
+            ),
+        )
+
+
 ########################################################################################
 
 __all__ = (
@@ -195,6 +219,7 @@ __all__ = (
     "MisMovimientosController",
     "MovimientoPuntoDetailController",
     "MovimientoPuntoListController",
+    "PrevisualizarFaseController",
     "ReglaPuntuacionDetailController",
     "ReglaPuntuacionListAllController",
     "ReglaPuntuacionListController",

@@ -21,6 +21,7 @@ from rudi_participacion.models import (
 )
 from rudi_puntos.enums import MovimientoOrigenTypes, PuntoEventoTypes
 from rudi_puntos.models import MovimientoPunto, ReglaPuntuacion
+from rudi_puntos.services import previsualizar_fase
 from rudi_tests.test_db.conftest import Mundo, rejected
 
 ########################################################################################
@@ -278,11 +279,21 @@ def test_puntos_por_fase(mundo: Mundo) -> None:
 
     assert (puntos(ana), puntos(beto), puntos(caro)) == (10, 10, 0)
 
+    previa: dict = previsualizar_fase(primera.pk)
+
+    assert previa["evento"] == PuntoEventoTypes.INGRESO_FASE
+    assert {a["puntos"] for a in previa["asientos"]} == {0}
+
     aprobar_todo(primera)
     EquipoFase.objects.filter(pk=primera.pk).update(estado=estado("aprobada"))
     segunda: EquipoFase = iniciar(rojo, inc)
 
     assert (puntos(ana), puntos(beto)) == (10, 10)
+
+    previa = previsualizar_fase(segunda.pk)
+
+    assert previa["evento"] == PuntoEventoTypes.CULMINACION
+    assert sorted(a["puntos"] for a in previa["asientos"]) == [100, 100]
 
     EquipoFaseIntegrante.objects.create(equipo_fase=segunda, user=ana)
     EquipoFaseIntegrante.objects.create(equipo_fase=segunda, participo=False, user=beto)

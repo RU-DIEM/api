@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, override
 from django.db.backends.postgresql.psycopg_any import DateRange
 from django.db.models import Q, Sum
 from django.db.transaction import atomic
+from django.utils.timezone import localdate
 
 from api_core.services.operations import (
     ForeignKeyCreateOperation,
@@ -10,10 +11,12 @@ from api_core.services.operations import (
 )
 from api_exceptions.enums import RequestScopes
 from api_exceptions.errors import NotFoundError
+from rudi_actividades.models import ActividadFase
 from rudi_estados.enums import ActorTypes
 from rudi_estados.services.actor import set_actor
-from rudi_puntos.enums import MovimientoOrigenTypes
-from rudi_puntos.models import MovimientoPunto
+from rudi_participacion.models import EquipoFase, Participacion
+from rudi_puntos.enums import MovimientoOrigenTypes, PuntoEventoTypes
+from rudi_puntos.models import MovimientoPunto, ReglaPuntuacion
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -179,3 +182,92 @@ def saldo(user_id: UUID) -> dict:
     )
 
     return {"user_id": user_id} | {k: (v or 0) for k, v in totales.items()}
+
+
+########################################################################################
+
+
+def regla_de_fase(*, evento: PuntoEventoTypes, fase_orden: int, fila: dict) -> dict:
+    regla: dict | None = (
+        ReglaPuntuacion.objects
+        .filter(
+            Q(fase_orden__isnull=True) | Q(fase_orden=fase_orden),
+            Q(tipo_actividad__isnull=True)
+            | Q(tipo_actividad_id=fila["actividad__tipo_actividad_id"]),
+            Q(programa__isnull=True) | Q(programa_id=fila["actividad__programa_id"]),
+            Q(rol__isnull=True) | Q(rol_id=fila["rol_id"]),
+            estado_participacion__isnull=True,
+            evento=evento,
+            is_active=True,
+            tipo_reconocimiento__isnull=True,
+            vigencia__contains=localdate(),
+        )
+        .order_by("-especificidad")
+        .values("pk", "puntos")
+        .first()
+    )
+
+    return {
+        "puntos": (0 if regla is None else regla["puntos"]),
+        "regla_id": (None if regla is None else regla["pk"]),
+        "user_id": fila["user_id"],
+    }
+
+
+def previsualizar_fase(equipo_fase_id: UUID) -> dict:
+    actual: dict | None = (
+        EquipoFase.objects
+        .filter(pk=equipo_fase_id)
+        .values("equipo_id", "fase__actividad_id", "fase__orden")
+        .first()
+    )
+
+    if actual is None:
+        raise NotFoundError(
+            field_errors={"equipo_fase_id": str(equipo_fase_id)},
+        ).scoped(RequestScopes.BODY)
+
+    siguiente: dict | None = (
+        ActividadFase.objects
+        .filter(
+            actividad_id=actual["fase__actividad_id"],
+            is_active=True,
+            orden__gt=actual["fase__orden"],
+        )
+        .order_by("orden")
+        .values("orden")
+        .first()
+    )
+
+    evento: PuntoEventoTypes = (
+        PuntoEventoTypes.CULMINACION
+        if siguiente is None
+        else PuntoEventoTypes.INGRESO_FASE
+    )
+
+    orden: int = (siguiente or {"orden": actual["fase__orden"]})["orden"]
+
+    filas = Participacion.objects.filter(
+        actividad_id=actual["fase__actividad_id"],
+        anulada_at__isnull=True,
+        user__equipos__equipo_id=actual["equipo_id"],
+        user__equipos__retirado_at__isnull=True,
+    ).values(
+        "actividad__programa_id",
+        "actividad__tipo_actividad_id",
+        "rol_id",
+        "user_id",
+    )
+
+    return {
+        "asientos": [
+            regla_de_fase(
+                evento=evento,
+                fase_orden=orden,
+                fila=fila,
+            )
+            for fila in filas
+        ],
+        "equipo_fase_id": equipo_fase_id,
+        "evento": evento,
+    }

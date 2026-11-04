@@ -175,3 +175,21 @@ MovimientoPuntoFilterQuery = build_filter_query(
     PaginatedFilterQuery,
     MovimientoPuntoFilterSet,
 )
+
+########################################################################################
+
+
+class FaseAccionPost(DTO):
+    equipo_fase_id: UUID
+
+
+class AsientoPrevistoGet(DTO):
+    user_id: UUID
+    regla_id: UUID | None
+    puntos: int
+
+
+class PrevisualizacionFaseGet(DTO):
+    equipo_fase_id: UUID
+    evento: PuntoEventoTypes
+    asientos: list[AsientoPrevistoGet]
