@@ -195,7 +195,7 @@ class WebLoginController(
 
         session: EncodedJwtPair | str = await open_session(user)
 
-        self.rotate_csrf_token()
+        # TO DO: self.rotate_csrf_token()
 
         if isinstance(session, EncodedJwtPair):
             return self.to_response(

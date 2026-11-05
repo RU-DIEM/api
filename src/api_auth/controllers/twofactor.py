@@ -122,7 +122,7 @@ class WebTwoFactorController(
 
         set_request_attrs(self.request, user)
 
-        self.rotate_csrf_token()
+        # TO DO: self.rotate_csrf_token()
 
         return self.to_response(
             WebLoginResponse(user=instance_mapper(user, ApiUserInlineGet)),
