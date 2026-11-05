@@ -35,6 +35,8 @@ class RudiUserFilterSet(ApiFilterSet):
         "user__first_name",
         "user__last_name",
         "user__username",
+        "identificadores__valor_normalizado",
+        distinct=True,
     )
 
     order = OrderingFilter(
