@@ -217,7 +217,7 @@ def test_registration_waits_for_the_confirmed_address(
     assert "/verify-email?token=" in sent_mails[0]["context"]["link"]
 
     before: PatchedHttpResponse = dmr_client.post(
-        route("auth-mobile-login"),
+        route("auth-web-login"),
         data=credentials,
     )
 
@@ -231,7 +231,7 @@ def test_registration_waits_for_the_confirmed_address(
     assert confirm.status_code == HTTPStatus.NO_CONTENT
 
     after: PatchedHttpResponse = dmr_client.post(
-        route("auth-mobile-login"),
+        route("auth-web-login"),
         data=credentials,
     )
 
