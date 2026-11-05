@@ -33,6 +33,10 @@ from rudi_profiles.controllers import (
     MentorProfileDetailController,
     MentorProfileListAllController,
     MentorProfileListController,
+    MiDocenteProfileController,
+    MiEstudianteProfileController,
+    MiExternoProfileController,
+    MiMentorProfileController,
 )
 
 if TYPE_CHECKING:
@@ -131,6 +135,22 @@ router: Final[Router] = Router(
             instance_param=("uuid", "id"),
             suffix="confirmar",
             tail="confirmar",
+        ),
+        route_controller(
+            ctrl=MiDocenteProfileController,
+            endpoint="perfiles/mis/docente",
+        ),
+        route_controller(
+            ctrl=MiEstudianteProfileController,
+            endpoint="perfiles/mis/estudiante",
+        ),
+        route_controller(
+            ctrl=MiExternoProfileController,
+            endpoint="perfiles/mis/externo",
+        ),
+        route_controller(
+            ctrl=MiMentorProfileController,
+            endpoint="perfiles/mis/mentor",
         ),
         route_controller(
             ctrl=MentorAreaExperienciaListController,

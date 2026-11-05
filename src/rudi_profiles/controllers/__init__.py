@@ -39,6 +39,12 @@ from .mentor import (
     MentorProfileListAllController,
     MentorProfileListController,
 )
+from .mis import (
+    MiDocenteProfileController,
+    MiEstudianteProfileController,
+    MiExternoProfileController,
+    MiMentorProfileController,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -75,4 +81,8 @@ __all__: Sequence[str] = (
     "MentorProfileDetailController",
     "MentorProfileListAllController",
     "MentorProfileListController",
+    "MiDocenteProfileController",
+    "MiEstudianteProfileController",
+    "MiExternoProfileController",
+    "MiMentorProfileController",
 )

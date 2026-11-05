@@ -3,10 +3,9 @@ from typing import TYPE_CHECKING, override
 from asgiref.sync import sync_to_async
 from django.db.transaction import atomic
 
-from api_core.services.operations import CreateOperation
 from api_utils.db import set_immediate_constraints
 from rudi_profiles.models import EstudianteCarrera, EstudianteProfile
-from rudi_profiles.services.base import activar_persona
+from rudi_profiles.services.base import ProfileCreateOperation, activar_persona
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -17,7 +16,9 @@ if TYPE_CHECKING:
 ########################################################################################
 
 
-class EstudianteProfileCreateOperation[Get: DTO, Post: DTO](CreateOperation[Get, Post]):
+class EstudianteProfileCreateOperation[Get: DTO, Post: DTO](
+    ProfileCreateOperation[Get, Post],
+):
     __slots__ = ()
 
     @override

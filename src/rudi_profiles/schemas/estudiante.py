@@ -74,10 +74,15 @@ class EstudianteProfileGet(RudiProfileGet):
 ########################################################################################
 
 
-class EstudianteProfilePost(DTO):
-    user: RelatedId
-
+class EstudianteProfileWrite(DTO):
     carreras: Annotated[list[EstudianteCarreraPost], Field(min_length=1)]
+
+
+########################################################################################
+
+
+class EstudianteProfilePost(EstudianteProfileWrite):
+    user: RelatedId
 
 
 ########################################################################################

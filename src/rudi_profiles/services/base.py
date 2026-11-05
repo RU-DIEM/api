@@ -11,9 +11,13 @@ from rudi_estados.services.actor import set_actor
 from rudi_estados.services.catalogo import resolve_estado_id
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from uuid import UUID
 
+    from django.db.models import QuerySet
+
     from api_core.schemas.base import DTO
+    from api_core.services.mappers import ModelMapper
     from api_utils.types import DatabaseModel
 
 ########################################################################################
@@ -39,7 +43,23 @@ class ProfileCreateOperation[Get: DTO, Post: DTO](CreateOperation[Get, Post]):
     Create a profile sent with bare foreign key IDs, activating its person.
     """
 
-    __slots__ = ()
+    __slots__ = ("defaults",)
+
+    def __init__(
+        self,
+        *fields: str,
+        mapper: ModelMapper[Get],
+        schema: type[Get],
+        qs: QuerySet,
+        defaults: Mapping[str, object] | None = None,
+    ) -> None:
+        super().__init__(*fields, mapper=mapper, schema=schema, qs=qs)
+
+        self.defaults: dict = dict(defaults or {})
+
+    @override
+    def dump(self, dto: DTO) -> dict:
+        return super().dump(dto) | self.defaults
 
     @override
     async def execute(self, data: dict) -> DatabaseModel:
