@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Final, override
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
-from django.db.transaction import atomic
+from django.db.transaction import atomic, on_commit
 from django.views.decorators.debug import sensitive_variables
 
 from api_auth.enums import VerificationPurposes
@@ -22,6 +22,7 @@ from api_utils.db import set_immediate_constraints
 from rudi_auth.models import IdentificadorUser, RudiUser
 from rudi_estados.enums import InputSourceTypes
 
+from .duplicados import registrar_candidatos
 from .estados import initial_estado_user
 from .verificacion import issue_codigo
 
@@ -157,6 +158,8 @@ class RudiUserCreateOperation[Get: DTO, Post: DTO](CreateOperation[Get, Post]):
             )
 
         set_immediate_constraints()
+
+        on_commit(lambda: registrar_candidatos(user.pk), robust=True)
 
         return user
 

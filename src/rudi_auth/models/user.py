@@ -6,6 +6,7 @@ from django.db.models import (
     CharField,
     CheckConstraint,
     DateField,
+    F,
     ForeignKey,
     Index,
     OneToOneField,
@@ -61,6 +62,24 @@ BEGIN
 END;
 """)
 
+FUSION_TRIGGER: Final[str] = normalize_trigger(f"""
+DECLARE
+    fusionada boolean;
+BEGIN
+    SELECT codigo = 'fusionada'
+    INTO fusionada
+    FROM {EstadoRudiUser._meta.db_table}
+    WHERE id = NEW.estado_id;
+    IF fusionada IS DISTINCT FROM (NEW.fusionado_en_id IS NOT NULL) THEN
+        RAISE check_violation
+        USING
+            COLUMN = 'fusionado_en_id',
+            MESSAGE = 'Solo una persona fusionada apunta a la que la conserva.';
+    END IF;
+    RETURN NEW;
+END;
+""")  # ruff: ignore[hardcoded-sql-expression, private-member-access]
+
 ########################################################################################
 
 
@@ -88,7 +107,18 @@ class RudiUser(ApiProtectedModel):
     etnia = CharField(db_default="", default="", max_length=20)
     talla = CharField(db_default="", default="", max_length=10)
 
+    fusionado_en = ForeignKey(
+        null=True,
+        on_delete=RESTRICT,
+        related_name="absorbidos",
+        to="self",
+    )
+
     class Meta(ApiProtectedModel.Meta):  # ty: ignore[invalid-attribute-override]
+        permissions: Sequence[tuple[str, str]] = (
+            ("merge_rudiuser", "Fusionar personas duplicadas"),
+        )
+
         constraints: Sequence[CheckConstraint | UniqueConstraint] = (
             CheckConstraint(
                 condition=Q(origen__in=InputSourceTypes.values),
@@ -109,6 +139,10 @@ class RudiUser(ApiProtectedModel):
             CheckConstraint(
                 condition=Q(telefono="") | Q(telefono__regex=r"^\+[1-9]\d{1,14}$"),
                 name="chk_%(class)s_telefono_e164",
+            ),
+            CheckConstraint(
+                condition=~Q(fusionado_en=F("id")),
+                name="chk_%(class)s_fusion_propia",
             ),
             UniqueConstraint(
                 condition=(~Q(telefono="")),
@@ -136,6 +170,12 @@ class RudiUser(ApiProtectedModel):
                 operation=(Insert | Update),
                 when=Before,
                 func=FECHA_NACIMIENTO_TRIGGER,
+            ),
+            Trigger(
+                func=FUSION_TRIGGER,
+                name="trg_rudiuser_fusion",
+                operation=(Insert | Update),
+                when=Before,
             ),
             Trigger(
                 name="trg_rudiuser_sync_active",

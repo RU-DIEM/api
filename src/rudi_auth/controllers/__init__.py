@@ -1,6 +1,15 @@
 from typing import TYPE_CHECKING
 
 from .base import RudiAuthController
+from .duplicado import (
+    FusionUsuarioDetailController,
+    FusionUsuarioListController,
+    FusionarController,
+    MarcarDistintosController,
+    PosibleDuplicadoDetailController,
+    PosibleDuplicadoListController,
+    PrevisualizarFusionController,
+)
 from .email import EmailConfirmController, EmailResendController
 from .identificador import (
     IdentificadorUserDetailController,
@@ -33,13 +42,20 @@ if TYPE_CHECKING:
 __all__: Sequence[str] = (
     "EmailConfirmController",
     "EmailResendController",
+    "FusionUsuarioDetailController",
+    "FusionUsuarioListController",
+    "FusionarController",
     "IdentificadorUserDetailController",
     "IdentificadorUserListController",
     "InviteAcceptController",
+    "MarcarDistintosController",
     "MeDetailController",
     "MeIdentificadoresController",
     "PasswordConfirmController",
     "PasswordResetController",
+    "PosibleDuplicadoDetailController",
+    "PosibleDuplicadoListController",
+    "PrevisualizarFusionController",
     "RudiAuthController",
     "RudiInviteController",
     "RudiRegisterController",

@@ -88,6 +88,13 @@ USUARIO_ESTADOS: Final[Sequence[dict]] = (
         "etiqueta": "Suspendida",
         "require_motivo": True,
     },
+    # absorbed by a merge: no login, and `fusionado_en` points at the survivor
+    {
+        "codigo": "fusionada",
+        "etiqueta": "Fusionada",
+        "require_motivo": True,
+        "terminal": True,
+    },
 )
 
 ########################################################################################

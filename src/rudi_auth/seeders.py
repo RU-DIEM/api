@@ -7,6 +7,8 @@ from django.db.models import Q
 
 from api_auth.enums import ApiUserTypes, PermissionTypes
 from api_core.seeding import register_structural
+from rudi_catalogos.enums import MotivoAmbitoTypes
+from rudi_catalogos.models import Motivo
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -14,6 +16,7 @@ if TYPE_CHECKING:
 ########################################################################################
 
 OPERATIVOS: Final[Mapping[str, Sequence[str]]] = {
+    "rudiauth": ("posibleduplicado",),
     "rudiactividades": (
         "actividad",
         "actividadentregable",
@@ -52,6 +55,17 @@ OPERATIVOS: Final[Mapping[str, Sequence[str]]] = {
 
 ESCRITURA: Final[Sequence[str]] = (PermissionTypes.ADD, PermissionTypes.CHANGE)
 
+ESPECIALES: Final[Mapping[str, Sequence[str]]] = {
+    "rudiauth": ("add_fusionusuario", "merge_rudiuser"),
+}
+
+MOTIVO_FUSION: Final[str] = "fusion_duplicado"
+
+AMBITOS_FUSION: Final[Sequence[str]] = (
+    MotivoAmbitoTypes.CANCEL_INSCRIPCION,
+    MotivoAmbitoTypes.NULL_PARTICIPACION,
+)
+
 ########################################################################################
 
 
@@ -76,6 +90,22 @@ def seed_permisos_personal() -> None:
             content_type__app_label=app_label,
         )
 
+    for app_label, codenames in ESPECIALES.items():
+        permisos |= Q(codename__in=codenames, content_type__app_label=app_label)
+
     Group.objects.get(name=ApiUserTypes.STAFF.value).permissions.set(
         Permission.objects.filter(permisos),
     )
+
+
+########################################################################################
+
+
+@register_structural(app_label="rudiauth", name="motivos_fusion")
+def seed_motivos_fusion() -> None:
+    for ambito in AMBITOS_FUSION:
+        Motivo.objects.get_or_create(
+            ambito=ambito,
+            codigo=MOTIVO_FUSION,
+            defaults={"etiqueta": "Fusión de registros duplicados"},
+        )

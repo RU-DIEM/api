@@ -240,6 +240,15 @@ PARAMETROS: Final[Sequence[dict]] = (
         "tipo": ParametroTypes.STR,
         "valor": DOMINIO_INSTITUCIONAL,
     },
+    {
+        "codigo": "duplicados.umbral_similitud",
+        "descripcion": "Similitud mínima de nombres, en porcentaje, para proponer "
+        "un posible duplicado.",
+        "grupo": ParametroGrupoTypes.REGISTRO,
+        "restricciones": {"max": 100, "min": 1},
+        "tipo": ParametroTypes.INT,
+        "valor": 60,
+    },
 )
 
 TIPOS_IDENTIFICADOR: Final[Sequence[dict]] = (
