@@ -265,14 +265,14 @@ para deshacer un hecho ya afirmado.
 
 ### `equipo`
 
-|      Campo      |      Tipo      | Nulo |                        Descripción                        |
-| :-------------: | :------------: | :--: | :-------------------------------------------------------: |
-| `actividad_id`  |     `uuid`     |  no  |                       Llave foránea                       |
-|    `nombre`     | `varchar(120)` |  no  |         Único por actividad sobre `lower(nombre)`         |
-| `codigo_union`  | `varchar(10)`  |  no  | `^[A-Z0-9]{6,10}$`, único; el que se comparte para unirse |
-| `creado_por_id` |     `uuid`     |  sí  |        Persona; nulo si lo creó la administración         |
-| `propuesta_id`  |     `uuid`     |  sí  |     Proyecto del portafolio que el equipo desarrolla      |
-| `congelado_at`  | `timestamptz`  |  sí  |         Composición fijada al cerrar inscripción          |
+|      Campo      |      Tipo      | Nulo |                            Descripción                            |
+| :-------------: | :------------: | :--: | :---------------------------------------------------------------: |
+| `actividad_id`  |     `uuid`     |  no  |                           Llave foránea                           |
+|    `nombre`     | `varchar(120)` |  no  |             Único por actividad sobre `lower(nombre)`             |
+| `codigo_union`  | `varchar(10)`  |  no  | `^[A-Z0-9]{6,10}$`, único; solo lo ven los miembros y el personal |
+| `creado_por_id` |     `uuid`     |  sí  |            Persona; nulo si lo creó la administración             |
+| `propuesta_id`  |     `uuid`     |  sí  |         Proyecto del portafolio que el equipo desarrolla          |
+| `congelado_at`  | `timestamptz`  |  sí  |      Composición fijada por el personal o por `no_continua`       |
 
 ### `equipo_miembro`
 
@@ -290,17 +290,38 @@ para deshacer un hecho ya afirmado.
 
 ### Triggers
 
-|                 Nombre                  |                Evento                | Momento  | Nivel |                                   Regla                                   |        Origen        |
-| :-------------------------------------: | :----------------------------------: | :------: | :---: | :-----------------------------------------------------------------------: | :------------------: |
-|      `trg_equipo_actividad_admite`      |               `INSERT`               | `BEFORE` | `ROW` |         Rechaza crear equipos en actividades sin `admite_equipos`         | [`RF-P-20`][rf-p-20] |
-| `trg_equipomiembro_un_equipo_actividad` | `INSERT`<br/>`UPDATE OF retirado_at` | `BEFORE` | `ROW` |  Rechaza si la persona ya pertenece a otro equipo vivo de esa actividad   | [`RF-A-21`][rf-a-21] |
-|     `trg_equipomiembro_tamano_max`      | `INSERT`<br/>`UPDATE OF retirado_at` | `BEFORE` | `ROW` |                 Rechaza si supera `actividad.equipo_max`                  | [`RF-P-20`][rf-p-20] |
-|      `trg_equipomiembro_congelado`      |        `INSERT`<br/>`UPDATE`         | `BEFORE` | `ROW` | Rechaza cambios si el equipo está congelado, salvo actor `administracion` | [`RF-A-21`][rf-a-21] |
+|                 Nombre                  |                Evento                | Momento  | Nivel |                                                                       Regla                                                                        |        Origen        |
+| :-------------------------------------: | :----------------------------------: | :------: | :---: | :------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------: |
+|      `trg_equipo_actividad_admite`      |               `INSERT`               | `BEFORE` | `ROW` |                                             Rechaza crear equipos en actividades sin `admite_equipos`                                              | [`RF-P-20`][rf-p-20] |
+| `trg_equipomiembro_un_equipo_actividad` | `INSERT`<br/>`UPDATE OF retirado_at` | `BEFORE` | `ROW` |                                       Rechaza si la persona ya pertenece a otro equipo vivo de esa actividad                                       | [`RF-A-21`][rf-a-21] |
+|     `trg_equipomiembro_tamano_max`      | `INSERT`<br/>`UPDATE OF retirado_at` | `BEFORE` | `ROW` |                                                      Rechaza si supera `actividad.equipo_max`                                                      | [`RF-P-20`][rf-p-20] |
+|      `trg_equipomiembro_congelado`      |        `INSERT`<br/>`UPDATE`         | `BEFORE` | `ROW` |                                     Rechaza cambios si el equipo está congelado, salvo actor `administracion`                                      | [`RF-A-21`][rf-a-21] |
+|       `trg_equipomiembro_unirse`        | `INSERT`<br/>`UPDATE OF retirado_at` | `BEFORE` | `ROW` | Con actor `participante`: la actividad está publicada o en curso y la persona tiene una inscripción abierta o una participación no anulada en ella | [`RF-P-20`][rf-p-20] |
 
-El tamaño mínimo **no** se comprueba por trigger: un equipo se construye
-incorporando miembros de uno en uno y el primero siempre violaría el mínimo. Se
-valida al cerrar la inscripción, donde la administración decide si disuelve el
-equipo incompleto o lo admite.
+El tamaño mínimo **no** se comprueba: un equipo se construye incorporando
+miembros de uno en uno y el primero siempre violaría el mínimo, y hoy ningún
+servicio revisa `equipo_min` al cerrar la inscripción.
+
+### Quién gestiona el equipo
+
+Quien crea el equipo entra como líder y recibe el código de unión. El código no
+aparece en `EquipoGet`: lo devuelven la creación, `unirme-equipo/`,
+`mis/equipo/` (los equipos vivos de quien consulta), `regenerar-codigo/` y, para
+el personal con `change_equipo`, `codigo/equipo/<id>/`. Unirse está limitado
+como los endpoints de autenticación, para que el código no se adivine, y admite
+el código en minúsculas o con espacios.
+
+|         Acción          |                    Quién                    |                                  Efecto                                  |
+| :---------------------: | :-----------------------------------------: | :----------------------------------------------------------------------: |
+|   `retirar-miembro/`    | Líder o personal con `change_equipomiembro` |     Fija `retirado_at` de un miembro vivo; el líder no se retira así     |
+| `transferir-liderazgo/` |              Líder o personal               |       Quita el liderazgo al actual y se lo da a otro miembro vivo        |
+|   `regenerar-codigo/`   |              Líder o personal               |            Genera un código nuevo; el anterior deja de servir            |
+|     `salir-equipo/`     |              Cualquier miembro              | Se retira a sí mismo; el líder solo si ya no quedan otros miembros vivos |
+
+Los servicios fijan el actor (`participante` o `administracion`), de modo que
+`trg_equipomiembro_congelado` sigue impidiendo que un participante cambie un
+equipo congelado. Las escrituras genéricas de `equipo/<id>/equipo-miembro/`
+siguen siendo solo del personal.
 
 ---
 

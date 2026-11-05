@@ -282,7 +282,7 @@ igual, por actor.
 
 |          Dominio           |                                                                             Estados                                                                              |
 | :------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|     `estado_rudiuser`      |                                     `pendiente_verificacion` (inicial), `verificada`, `activa`, `suspendida` (exige motivo)                                      |
+|     `estado_rudiuser`      |               `pendiente_verificacion` (inicial), `verificada`, `activa`, `suspendida` (exige motivo), `fusionada` (terminal; la deja una fusión)                |
 |     `estado_actividad`     |                                       `borrador` (inicial), `publicada`, `en_curso`, `finalizada`, `cancelada` (terminal)                                        |
 |    `estado_inscripcion`    |                   `pendiente` (inicial de `usuario`), `confirmada` (inicial de `sistema`), `en_espera`, `cancelada` y `rechazada` (terminales)                   |
 |   `estado_participacion`   |                          `registrada` (inicial), `en_curso`, `finalizada` y `no_completo` (efectivas), `retirada`, `anulada` (terminal)                          |

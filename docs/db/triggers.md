@@ -272,7 +272,8 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 
 ### Persona y perfiles
 
-`trg_rudiuser_fechanacimiento`, `trg_rudiuser_sync_active`,
+`trg_rudiuser_fechanacimiento`, `trg_rudiuser_sync_active`, `trg_rudiuser_fusion`,
+`trg_readonly_fusion`,
 `trg_rudiuser_profile`, `trg_identificadoruser_regex`,
 `trg_identificadoruser_first_main`, `trg_identificadoruser_protect_main`,
 `trg_estudianteprofile_dominio`, `trg_estudianteprofile_carrera`,
@@ -301,6 +302,7 @@ prueba en `src/rudi_tests/test_db/`. Los de la clase base y los
 |  `trg_equipomiembro_un_equipo_actividad`  |      Coherencia      | [`Participación`][participacion] |
 |      `trg_equipomiembro_tamano_max`       |      Coherencia      | [`Participación`][participacion] |
 |       `trg_equipomiembro_congelado`       |      Coherencia      | [`Participación`][participacion] |
+|        `trg_equipomiembro_unirse`         |      Coherencia      | [`Participación`][participacion] |
 | `trg_asignacionmentor_mentor_confirmado`  |      Coherencia      | [`Participación`][participacion] |
 |  `trg_asignacionmentor_equipo_coherente`  |      Coherencia      | [`Participación`][participacion] |
 |    `trg_participacion_otorgar_puntos`     | Efecto en otra tabla |        [`Puntos`][puntos]        |

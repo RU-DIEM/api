@@ -120,12 +120,13 @@ CHECK (jsonb_typeof(restricciones) = 'object')
 
 ### Parámetros sembrados
 
-|              Código              |   Grupo    | Valor inicial |                           Efecto                            |
-| :------------------------------: | :--------: | :-----------: | :---------------------------------------------------------: |
-| `registro.dominio_institucional` | `registro` | `uamv.edu.ni` | Dominio exigido al estudiante UAM, por [`RF-P-03`][rf-p-03] |
-|     `vigencia.verificacion`      | `vigencia` |    `PT24H`    |        Vigencia del enlace de confirmación de correo        |
-|     `vigencia.recuperacion`      | `vigencia` |    `PT2H`     |      Vigencia del enlace de recuperación de contraseña      |
-|      `vigencia.invitacion`       | `vigencia` |     `P7D`     |      Vigencia del enlace de invitación administrativa       |
+|              Código              |   Grupo    | Valor inicial |                                     Efecto                                     |
+| :------------------------------: | :--------: | :-----------: | :----------------------------------------------------------------------------: |
+| `registro.dominio_institucional` | `registro` | `uamv.edu.ni` |          Dominio exigido al estudiante UAM, por [`RF-P-03`][rf-p-03]           |
+|  `duplicados.umbral_similitud`   | `registro` |     `60`      | Similitud mínima de nombres, en porcentaje, para proponer un posible duplicado |
+|     `vigencia.verificacion`      | `vigencia` |    `PT24H`    |                 Vigencia del enlace de confirmación de correo                  |
+|     `vigencia.recuperacion`      | `vigencia` |    `PT2H`     |               Vigencia del enlace de recuperación de contraseña                |
+|      `vigencia.invitacion`       | `vigencia` |     `P7D`     |                Vigencia del enlace de invitación administrativa                |
 
 Los triggers leen un parámetro con `rudi_parametro('<codigo>')`, que devuelve el
 `valor` como `jsonb` o `NULL` si el parámetro no existe o está desactivado; cada

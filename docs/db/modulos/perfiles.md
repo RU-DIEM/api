@@ -30,6 +30,7 @@ son de este módulo: son del subsistema de autenticación del template
 - [`RF-P-13`][rf-p-13]
 - [`RF-A-05`][rf-a-05]
 - [`RF-A-07`][rf-a-07]
+- [`RF-A-08`][rf-a-08]
 - [`RF-A-09`][rf-a-09]
 - [`RF-A-10`][rf-a-10]
 - [`RF-A-11`][rf-a-11]
@@ -81,13 +82,15 @@ La persona. Toda tabla del dominio que nombra a alguien apunta aquí.
 |      `genero`      | `varchar(20)`  |  no  |      `''`      |        `Generos`, [`D-19`][d-19]         |
 |      `etnia`       | `varchar(20)`  |  no  |      `''`      |         `Etnias`, [`D-19`][d-19]         |
 |      `talla`       | `varchar(10)`  |  no  |      `''`      |              `TallasCamisa`              |
+| `fusionado_en_id`  |     `uuid`     |  sí  |                | Persona que la conserva tras una fusión  |
 
 ### Llaves foráneas
 
-|   Columna   |    Referencia     | `ON DELETE` |
-| :---------: | :---------------: | :---------: |
-|  `user_id`  |     `ApiUser`     | `RESTRICT`  |
-| `estado_id` | `estado_rudiuser` | `RESTRICT`  |
+|      Columna      |    Referencia     | `ON DELETE` |
+| :---------------: | :---------------: | :---------: |
+|     `user_id`     |     `ApiUser`     | `RESTRICT`  |
+|    `estado_id`    | `estado_rudiuser` | `RESTRICT`  |
+| `fusionado_en_id` |    `rudi_user`    | `RESTRICT`  |
 
 ### Constraints
 
@@ -101,6 +104,9 @@ CONSTRAINT chk_rudiuser_talla       -- TallasCamisa o ''
 
 CONSTRAINT chk_rudiuser_telefono_e164
 CHECK (telefono = '' OR telefono ~ '^\+[1-9]\d{1,14}$')
+
+CONSTRAINT chk_rudiuser_fusion_propia
+CHECK (fusionado_en_id IS DISTINCT FROM id)
 ```
 
 ### Unicidad
@@ -120,6 +126,7 @@ CHECK (telefono = '' OR telefono ~ '^\+[1-9]\d{1,14}$')
 | `trg_rudiuser_fechanacimiento` |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |                 Fecha entre 1930 y hace catorce años                 |  Defensa de captura  |
 |   `trg_rudiuser_sync_active`   |     `INSERT`<br/>`UPDATE`     | `AFTER`  | `ROW` |          Copia `estado.allow_ingreso` a `ApiUser.is_active`          | [`RF-P-05`][rf-p-05] |
 |     `trg_rudiuser_profile`     |      `UPDATE`, diferido       | `AFTER`  | `ROW` | Un estado con `allow_inscripcion` exige al menos un perfil declarado |   [`RN-03`][rn-03]   |
+|     `trg_rudiuser_fusion`      |     `INSERT`<br/>`UPDATE`     | `BEFORE` | `ROW` |         El estado `fusionada` y `fusionado_en_id` van juntos         | [`RF-A-08`][rf-a-08] |
 
 `trg_rudiuser_profile` se declara en `rudi_profiles` y se registra sobre
 `RudiUser` con `pgtrigger.register(...)`: conoce las tablas de perfil, que
@@ -136,10 +143,9 @@ apuntando a ella y siguen contando en los agregados de los años en que
 ocurrieron. Borrar la fila haría que los reportes de 2024 cambiaran en 2027, que
 es exactamente lo que [`RN-18`][rn-18] prohíbe.
 
-La **fusión de duplicados** ([`RF-A-07`][rf-a-07]) está **pendiente**. Exige
-reescribir las llaves foráneas de todos los módulos hacia la persona conservada,
-de modo que se hará al final, como un servicio que traslada filas y deja rastro
-en las tablas de eventos.
+Una persona duplicada tampoco se borra: la [fusión](#duplicados-y-fusion) la
+deja en el estado `fusionada`, sin acceso, con `fusionado_en_id` apuntando a la
+persona que se conserva.
 
 ---
 
@@ -365,11 +371,86 @@ perfil con `CASCADE`.
 
 ---
 
-## Pendiente en este módulo
+## Duplicados y fusión
 
-|             Tabla             |                          Para qué                          |
-| :---------------------------: | :--------------------------------------------------------: |
-| Fusión de personas duplicadas | Servicio que traslada filas; ver [`rudi_user`](#rudi_user) |
+Dos registros de la misma persona se detectan, una persona los revisa y, si son
+la misma, los fusiona. Nada de esto borra filas.
+
+### `posible_duplicado`
+
+Un par de personas que podrían ser la misma ([`RF-A-07`][rf-a-07]).
+
+- **Régimen:** [Mutable protegida][auditoria], rastreada
+- **Volumen estimado:** decenas a cientos de filas
+
+|       Campo       |     Tipo      | Nulo | Predeterminado |                    Descripción                    |
+| :---------------: | :-----------: | :--: | :------------: | :-----------------------------------------------: |
+|    `user_a_id`    |    `uuid`     |  no  |                |        Persona con el identificador menor         |
+|    `user_b_id`    |    `uuid`     |  no  |                |        Persona con el identificador mayor         |
+|    `criterio`     | `varchar(30)` |  no  |                |       `identificador` / `nombre_nacimiento`       |
+|    `similitud`    |  `smallint`   |  no  |                |               Porcentaje de 0 a 100               |
+|     `estado`      | `varchar(20)` |  no  |  `pendiente`   |     `pendiente` / `distintos` / `fusionados`      |
+| `decidido_por_id` |    `uuid`     |  sí  |                |            Cuenta que resolvió el par             |
+|   `decidido_at`   | `timestamptz` |  sí  |                | Presente si y solo si el par ya no está pendiente |
+|     `motivo`      |    `text`     |  no  |      `''`      |              Por qué se resolvió así              |
+
+`chk_posibleduplicado_orden` exige `user_a_id < user_b_id` y
+`unq_posibleduplicado_par` hace único el par. La detección inserta con
+`ON CONFLICT DO NOTHING`, así que un par ya resuelto, en cualquier sentido,
+nunca vuelve a proponerse.
+
+La detección (`rudi_auth/services/duplicados.py`) busca dos cosas:
+
+- el mismo documento normalizado registrado con otro tipo de identificador (el
+  mismo tipo ya lo impide `unq_identificadoruser_valor`), con similitud 100;
+- la misma fecha de nacimiento y un nombre parecido: `similarity()` de `pg_trgm`
+  sobre `unaccent(lower(nombre || ' ' || apellido))`, igual o mayor que el
+  parámetro `duplicados.umbral_similitud` (60 % si no está).
+
+Corre al crear una persona, después del commit y sin bloquear el alta, y con el
+comando `detectarduplicados` sobre toda la base. Las personas fusionadas no
+participan.
+
+### `fusion_usuario`
+
+El registro inmutable de cada fusión ([`RF-A-08`][rf-a-08]).
+
+- **Régimen:** [Mutable protegida][auditoria], rastreada; `trg_readonly_fusion`
+  impide cambiar cualquier columna
+- **Volumen estimado:** decenas de filas
+
+|         Campo          |  Tipo   | Nulo | Predeterminado |                  Descripción                   |
+| :--------------------: | :-----: | :--: | :------------: | :--------------------------------------------: |
+|    `conservado_id`     | `uuid`  |  no  |                |            Persona que se conserva             |
+|     `absorbido_id`     | `uuid`  |  no  |                |      Persona absorbida; única en la tabla      |
+| `posible_duplicado_id` | `uuid`  |  sí  |                |   Par detectado, si la fusión partió de uno    |
+|        `motivo`        | `text`  |  no  |                |                    No vacío                    |
+|   `ejecutada_por_id`   | `uuid`  |  no  |                |                     Cuenta                     |
+|       `detalle`        | `jsonb` |  no  |      `{}`      | Ids trasladados, anulados, retirados y choques |
+
+Fusionar exige el permiso `rudiauth.merge_rudiuser`. El servicio `fusionar`
+corre en una transacción, primero resuelve lo repetido y después traslada todo
+lo del absorbido al conservado, ignorando solo los triggers `ReadOnly` que
+protegen la columna `user_id`:
+
+|                               Tabla                               |                                                                    Regla                                                                     |
+| :---------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------: |
+|                          `participacion`                          | Misma actividad: si ambas están validadas se anula la más reciente (sus puntos se revierten); si alguna no lo está, la fusión responde `409` |
+|                           `inscripcion`                           |                           Misma actividad y ambas abiertas: se cancela la que no tenga una participación validada                            |
+| `equipo_miembro`, `actividad_responsable`, `propuesta_integrante` |                             Vínculo vivo repetido en la misma actividad o propuesta: se retira el del absorbido                              |
+|                       `identificador_user`                        |                  Se traslada salvo que el conservado ya tenga ese tipo; deja de ser principal si el conservado ya tiene uno                  |
+|                             Perfiles                              |                             Se traslada si el conservado no tiene ese perfil; si lo tiene, queda en el absorbido                             |
+|                `equipo_fase_integrante`, `entrega`                |                                         Se trasladan salvo que el conservado ya tenga la misma fila                                          |
+|              `movimiento_punto`, `equipo.creado_por`              |                                                                 Se trasladan                                                                 |
+
+Lo que queda en el absorbido aparece como choque en `detalle`. Al final el
+absorbido pasa a `fusionada` (su cuenta pierde el acceso por
+`trg_rudiuser_sync_active`), los pares pendientes que lo incluyen pasan a
+`fusionados` y se escribe la fila de `fusion_usuario`. `previsualizar_fusion`
+ejecuta lo mismo dentro de un savepoint que se revierte y devuelve el `detalle`.
+
+No hay deshacer automático: el `detalle` y las tablas de eventos conservan lo
+necesario para revertir a mano.
 
 [auditoria]: ../convenciones.md#auditoria-por-tabla
 [catalogos-forma]: catalogos.md#forma-comun
@@ -385,6 +466,7 @@ perfil con `CASCADE`.
 [d-19]: ../decisiones.md#d-19
 [rf-a-05]: ../../requerimientos/funcionales/administracion.md#rf-a-05
 [rf-a-07]: ../../requerimientos/funcionales/administracion.md#rf-a-07
+[rf-a-08]: ../../requerimientos/funcionales/administracion.md#rf-a-08
 [rf-a-09]: ../../requerimientos/funcionales/administracion.md#rf-a-09
 [rf-a-10]: ../../requerimientos/funcionales/administracion.md#rf-a-10
 [rf-a-11]: ../../requerimientos/funcionales/administracion.md#rf-a-11
