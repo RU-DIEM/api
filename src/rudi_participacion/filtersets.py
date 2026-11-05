@@ -98,8 +98,6 @@ class ReconocimientoFilterSet(ApiFilterSet):
 class EquipoFilterSet(ApiFilterSet):
     actividad_id = UUIDFilter(field_name="actividad__id")
 
-    codigo_union = LoweredFilter()
-
     congelado = BooleanFilter(
         exclude=True,
         field_name="congelado_at",

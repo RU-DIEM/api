@@ -195,9 +195,12 @@ class EquipoGet(BaseGet):
     actividad_id: UUID
     propuesta_id: UUID | None
     nombre: str
-    codigo_union: str
     creado_por_id: UUID | None
     congelado_at: datetime | None
+
+
+class EquipoCodigoGet(EquipoGet):
+    codigo_union: str
 
 
 class EquipoWrite(DTO):
@@ -228,7 +231,16 @@ class EquipoMiembroPost(DTO):
 
 
 class UnirmeEquipoPost(DTO):
-    codigo_union: Annotated[str, SinNul, StringConstraints(max_length=10, min_length=6)]
+    codigo_union: Annotated[
+        str,
+        SinNul,
+        StringConstraints(
+            max_length=10,
+            min_length=6,
+            strip_whitespace=True,
+            to_upper=True,
+        ),
+    ]
 
 
 ########################################################################################
@@ -306,6 +318,10 @@ class EquipoFaseGet(BaseGet):
 
 class EquipoAccionPost(DTO):
     equipo_id: UUID
+
+
+class MiembroAccionPost(EquipoAccionPost):
+    user_id: UUID
 
 
 class EquipoFaseAccionPost(DTO):

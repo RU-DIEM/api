@@ -17,6 +17,7 @@ from rudi_actividades.models import Actividad, ActividadEntregable, ActividadFas
 from rudi_core.triggers import como_actor
 from rudi_estados.enums import ActorTypes
 from rudi_estados.models import (
+    EstadoActividad,
     EstadoEquipoFase,
     EstadoInscripcion,
     TransicionEstadoInscripcion,
@@ -25,7 +26,7 @@ from rudi_participacion.enums import EntregaEstadoTypes
 
 from .asignacion import AsignacionMentor
 from .entrega import Entrega, EntregaVersion
-from .equipo import Equipo, EquipoMiembro
+from .equipo import VIVO, Equipo, EquipoMiembro
 from .fase import EquipoFase, EquipoFaseIntegrante
 from .inscripcion import Inscripcion
 from .participacion import Participacion, Reconocimiento
@@ -326,3 +327,62 @@ register_trigger(
         when=Before,
     ),
 )(ActividadEntregable)
+
+
+########################################################################################
+
+UNIRSE_TRIGGER: Final[str] = normalize_trigger(f"""
+DECLARE
+    actividad_equipo uuid;
+BEGIN
+    IF NOT ({VIVO})
+    OR rudi_actor() IS DISTINCT FROM '{ActorTypes.USER.value}' THEN
+        RETURN NEW;
+    END IF;
+    SELECT equipo.actividad_id
+    INTO actividad_equipo
+    FROM {Equipo._meta.db_table} AS equipo
+    JOIN {Actividad._meta.db_table} AS actividad
+    ON actividad.id = equipo.actividad_id
+    JOIN {EstadoActividad._meta.db_table} AS estado
+    ON estado.id = actividad.estado_id
+    WHERE equipo.id = NEW.equipo_id
+    AND estado.codigo IN ('en_curso', 'publicada');
+    IF NOT FOUND THEN
+        RAISE check_violation
+        USING
+            COLUMN = 'equipo_id',
+            MESSAGE = 'La actividad del equipo no está publicada ni en curso.';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1
+        FROM {Inscripcion._meta.db_table}
+        WHERE user_id = NEW.user_id
+        AND actividad_id = actividad_equipo
+        AND cerrada_at IS NULL
+    ) AND NOT EXISTS (
+        SELECT 1
+        FROM {Participacion._meta.db_table}
+        WHERE user_id = NEW.user_id
+        AND actividad_id = actividad_equipo
+        AND anulada_at IS NULL
+    ) THEN
+        RAISE check_violation
+        USING
+            COLUMN = 'user_id',
+            MESSAGE = 'La persona no está inscrita en la actividad.';
+    END IF;
+    RETURN NEW;
+END;
+""")  # ruff: ignore[hardcoded-sql-expression, private-member-access]
+
+########################################################################################
+
+register_trigger(
+    Trigger(
+        func=UNIRSE_TRIGGER,
+        name="trg_equipomiembro_unirse",
+        operation=(Insert | UpdateOf("retirado_at")),
+        when=Before,
+    ),
+)(EquipoMiembro)

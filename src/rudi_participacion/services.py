@@ -12,11 +12,12 @@ from django.utils.timezone import now
 
 from api_core.services.operations import ForeignKeyCreateOperation
 from api_exceptions.enums import RequestScopes
-from api_exceptions.errors import ForbiddenError, NotFoundError
+from api_exceptions.errors import ConflictError, ForbiddenError, NotFoundError
 from rudi_actividades.models import Actividad, ActividadFase
 from rudi_auth.services.persona import persona_de, puede
 from rudi_catalogos.models import Parametro
 from rudi_estados.enums import ActorTypes, InputSourceTypes
+from rudi_estados.services.actor import set_actor
 from rudi_estados.services.catalogo import initial_estado_id, resolve_estado_id
 from rudi_estados.services.transicion import transicionar
 from rudi_participacion.enums import EntregaEstadoTypes, EntregaOrigenTypes
@@ -46,6 +47,8 @@ if TYPE_CHECKING:
 ########################################################################################
 
 CODIGO_UNION: Final[str] = ascii_uppercase + digits
+
+INTENTOS_CODIGO: Final[int] = 5
 
 PLAZO_MENTORIA: Final[timedelta] = timedelta(days=7)
 
@@ -192,6 +195,8 @@ def crear_equipo(
 ) -> Equipo:
     persona: RudiUser | None = getattr(cuenta, "rudi", None)
 
+    set_actor(actor_equipo(cuenta))
+
     equipo: Equipo = Equipo.objects.create(
         actividad_id=actividad_id,
         codigo_union=nuevo_codigo_union(),
@@ -214,9 +219,146 @@ def unirse_a_equipo(*, codigo_union: str, cuenta: ApiUser, qs: QuerySet) -> Equi
             RequestScopes.BODY,
         )
 
-    EquipoMiembro.objects.create(equipo=equipo, user=persona_de(cuenta))
+    persona: RudiUser = persona_de(cuenta)
+
+    set_actor(ActorTypes.USER)
+
+    EquipoMiembro.objects.create(equipo=equipo, user=persona)
 
     return qs.get(pk=equipo.pk)
+
+
+def actor_equipo(cuenta: ApiUser) -> ActorTypes:
+    if puede(cuenta, "rudiparticipacion.change_equipomiembro"):
+        return ActorTypes.ADMIN
+
+    return ActorTypes.USER
+
+
+def miembro_vivo(equipo_id: UUID, user_id: UUID) -> EquipoMiembro:
+    miembro: EquipoMiembro | None = EquipoMiembro.objects.filter(
+        equipo_id=equipo_id,
+        retirado_at__isnull=True,
+        user_id=user_id,
+    ).first()
+
+    if miembro is None:
+        raise no_encontrado("user_id", user_id)
+
+    return miembro
+
+
+def gestionar_equipo(cuenta: ApiUser, equipo_id: UUID) -> None:
+    if not Equipo.objects.filter(pk=equipo_id).exists():
+        raise no_encontrado("equipo_id", equipo_id)
+
+    actor: ActorTypes = actor_equipo(cuenta)
+
+    if (
+        actor == ActorTypes.USER
+        and not EquipoMiembro.objects.filter(
+            equipo_id=equipo_id,
+            is_lider=True,
+            retirado_at__isnull=True,
+            user=persona_de(cuenta),
+        ).exists()
+    ):
+        raise ForbiddenError(detail="Solo el líder del equipo puede hacer esto.")
+
+    set_actor(actor)
+
+
+@atomic
+def retirar_miembro(
+    *,
+    cuenta: ApiUser,
+    equipo_id: UUID,
+    qs: QuerySet,
+    user_id: UUID,
+) -> EquipoMiembro:
+    gestionar_equipo(cuenta, equipo_id)
+
+    miembro: EquipoMiembro = miembro_vivo(equipo_id, user_id)
+
+    if miembro.is_lider:
+        raise ConflictError(
+            detail="El líder no se retira; primero transfiere el liderazgo.",
+        )
+
+    miembro.retirado_at = now()
+    miembro.save(update_fields=["retirado_at"])
+
+    return qs.get(pk=miembro.pk)
+
+
+@atomic
+def salir_del_equipo(
+    *,
+    cuenta: ApiUser,
+    equipo_id: UUID,
+    qs: QuerySet,
+) -> EquipoMiembro:
+    miembro: EquipoMiembro = miembro_vivo(equipo_id, persona_de(cuenta).pk)
+
+    if (
+        miembro.is_lider
+        and EquipoMiembro.objects
+        .filter(equipo_id=equipo_id, retirado_at__isnull=True)
+        .exclude(pk=miembro.pk)
+        .exists()
+    ):
+        raise ConflictError(
+            detail="El líder no sale de un equipo con miembros; primero transfiere "
+            "el liderazgo.",
+        )
+
+    set_actor(ActorTypes.USER)
+
+    miembro.retirado_at = now()
+    miembro.save(update_fields=["retirado_at"])
+
+    return qs.get(pk=miembro.pk)
+
+
+@atomic
+def transferir_liderazgo(
+    *,
+    cuenta: ApiUser,
+    equipo_id: UUID,
+    qs: QuerySet,
+    user_id: UUID,
+) -> EquipoMiembro:
+    gestionar_equipo(cuenta, equipo_id)
+
+    nuevo: EquipoMiembro = miembro_vivo(equipo_id, user_id)
+
+    EquipoMiembro.objects.filter(
+        equipo_id=equipo_id,
+        is_lider=True,
+        retirado_at__isnull=True,
+    ).exclude(pk=nuevo.pk).update(is_lider=False)
+
+    EquipoMiembro.objects.filter(pk=nuevo.pk).update(is_lider=True)
+
+    return qs.get(pk=nuevo.pk)
+
+
+@atomic
+def regenerar_codigo(*, cuenta: ApiUser, equipo_id: UUID, qs: QuerySet) -> Equipo:
+    gestionar_equipo(cuenta, equipo_id)
+
+    for _ in range(INTENTOS_CODIGO):
+        try:
+            with atomic():
+                Equipo.objects.filter(pk=equipo_id).update(
+                    codigo_union=nuevo_codigo_union(),
+                )
+        except IntegrityError:
+            continue
+
+        return qs.get(pk=equipo_id)
+
+    raise ConflictError(detail="No se pudo generar un código de unión libre.")
 
 
 ########################################################################################

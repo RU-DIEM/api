@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 from http import HTTPMethod, HTTPStatus
-from typing import ClassVar
+from typing import ClassVar, override
 
+from django.db.models import QuerySet
 from django.utils.timezone import now
 from dmr import Body, modify
 
@@ -19,8 +20,10 @@ from api_core.controllers.models import (
     ScopedReadOnlyListController,
 )
 from api_core.controllers.serializers import CustomPydanticFastSerializer
+from api_core.controllers.throttles import STRICT_THROTTLES
 from api_core.schemas.factories import build_scoped_path
 from api_core.schemas.pagination import Paginated
+from api_core.services.mappers import instance_mapper
 from api_core.services.operations import (
     CreateOperation,
     ForeignKeyUpdateOperation,
@@ -64,6 +67,7 @@ from rudi_participacion.schemas import (
     EntregaFilterQuery,
     EntregaGet,
     EquipoAccionPost,
+    EquipoCodigoGet,
     EquipoFaseAccionPost,
     EquipoFaseFilterQuery,
     EquipoFaseGet,
@@ -86,6 +90,7 @@ from rudi_participacion.schemas import (
     InscripcionGet,
     InscripcionPost,
     MiEntregaPost,
+    MiembroAccionPost,
     NoAplicaEntregaPost,
     ObservarEntregaPost,
     ObservarFasePost,
@@ -119,11 +124,15 @@ from rudi_participacion.services import (
     no_continua,
     observar_fase,
     observar_version,
+    regenerar_codigo,
     registrar_version,
     responder_mentoria,
+    retirar_miembro,
     revisar_version,
+    salir_del_equipo,
     seleccionar_equipo,
     solicitar_completar,
+    transferir_liderazgo,
     unirse_a_equipo,
 )
 
@@ -396,7 +405,7 @@ class EquipoListController(
         OpenReadMixin.permissions | OPEN_PERMISSIONS
     )
 
-    async def post(self, parsed_body: Body[EquipoPost]) -> EquipoGet:
+    async def post(self, parsed_body: Body[EquipoPost]) -> EquipoCodigoGet:
         equipo: Equipo = await ejecutar(
             crear_equipo,
             actividad_id=parsed_body.actividad,
@@ -405,7 +414,7 @@ class EquipoListController(
             qs=self.qs,
         )
 
-        return self.mapper(equipo, self.schema)
+        return instance_mapper(equipo, EquipoCodigoGet)
 
 
 class EquipoListAllController(
@@ -427,8 +436,10 @@ class UnirmeEquipoController(
 ):
     permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = OPEN_PERMISSIONS
 
+    throttling = STRICT_THROTTLES
+
     @modify(status_code=HTTPStatus.OK)
-    async def post(self, parsed_body: Body[UnirmeEquipoPost]) -> EquipoGet:
+    async def post(self, parsed_body: Body[UnirmeEquipoPost]) -> EquipoCodigoGet:
         equipo: Equipo = await ejecutar(
             unirse_a_equipo,
             codigo_union=parsed_body.codigo_union,
@@ -436,7 +447,111 @@ class UnirmeEquipoController(
             qs=self.qs,
         )
 
+        return instance_mapper(equipo, EquipoCodigoGet)
+
+
+class MisEquiposController(
+    ModelReadOnlyListController[
+        CustomPydanticFastSerializer,
+        Equipo,
+        EquipoFilterSet,
+        EquipoFilterQuery,
+        EquipoCodigoGet,
+        Paginated[EquipoCodigoGet],
+    ],
+):
+    namespace = "mis"
+
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {HTTPMethod.GET: ()}
+
+    @override
+    def build_qs(self) -> QuerySet:
+        return (
+            super()
+            .build_qs()
+            .filter(
+                miembros__retirado_at__isnull=True,
+                miembros__user__user=self.request.user.pk,
+            )
+        )
+
+
+class EquipoCodigoDetailController(
+    ModelReadOnlyDetailController[
+        CustomPydanticFastSerializer,
+        Equipo,
+        EquipoCodigoGet,
+    ],
+):
+    namespace = "codigo"
+
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {
+        HTTPMethod.GET: (T_CHANGE_PERM,),
+    }
+
+
+class RegenerarCodigoController(
+    ModelController[CustomPydanticFastSerializer, Equipo, EquipoCodigoGet],
+):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = OPEN_PERMISSIONS
+
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[EquipoAccionPost]) -> EquipoCodigoGet:
+        equipo: Equipo = await ejecutar(
+            regenerar_codigo,
+            cuenta=self.request.user,
+            equipo_id=parsed_body.equipo_id,
+            qs=self.qs,
+        )
+
         return self.mapper(equipo, self.schema)
+
+
+class MiembroAccionController(
+    ModelController[CustomPydanticFastSerializer, EquipoMiembro, EquipoMiembroGet],
+):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = OPEN_PERMISSIONS
+
+
+class RetirarMiembroController(MiembroAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[MiembroAccionPost]) -> EquipoMiembroGet:
+        miembro: EquipoMiembro = await ejecutar(
+            retirar_miembro,
+            cuenta=self.request.user,
+            equipo_id=parsed_body.equipo_id,
+            qs=self.qs,
+            user_id=parsed_body.user_id,
+        )
+
+        return self.mapper(miembro, self.schema)
+
+
+class SalirEquipoController(MiembroAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[EquipoAccionPost]) -> EquipoMiembroGet:
+        miembro: EquipoMiembro = await ejecutar(
+            salir_del_equipo,
+            cuenta=self.request.user,
+            equipo_id=parsed_body.equipo_id,
+            qs=self.qs,
+        )
+
+        return self.mapper(miembro, self.schema)
+
+
+class TransferirLiderazgoController(MiembroAccionController):
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[MiembroAccionPost]) -> EquipoMiembroGet:
+        miembro: EquipoMiembro = await ejecutar(
+            transferir_liderazgo,
+            cuenta=self.request.user,
+            equipo_id=parsed_body.equipo_id,
+            qs=self.qs,
+            user_id=parsed_body.user_id,
+        )
+
+        return self.mapper(miembro, self.schema)
 
 
 class EquipoMiembroDetailController(
@@ -862,6 +977,7 @@ __all__ = (
     "CancelarMentoriaController",
     "ConfirmarInscripcionController",
     "DeclinarMentoriaController",
+    "EquipoCodigoDetailController",
     "EquipoDetailController",
     "EquipoListAllController",
     "EquipoListController",
@@ -871,11 +987,16 @@ __all__ = (
     "InscribirmeController",
     "InscripcionDetailController",
     "InscripcionListController",
+    "MisEquiposController",
     "ParticipacionDetailController",
     "ParticipacionListController",
     "RechazarInscripcionController",
     "ReconocimientoDetailController",
     "ReconocimientoListController",
+    "RegenerarCodigoController",
+    "RetirarMiembroController",
+    "SalirEquipoController",
+    "TransferirLiderazgoController",
     "UnirmeEquipoController",
     "ValidarParticipacionController",
 )
