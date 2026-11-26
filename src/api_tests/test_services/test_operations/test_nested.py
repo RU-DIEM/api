@@ -25,7 +25,7 @@ from api_exceptions.errors import ConflictError, NotFoundError
 
 ########################################################################################
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
 
 ########################################################################################
 
@@ -331,6 +331,7 @@ def test_scope_child_conflict_falls_back_to_probing(content_type: ContentType) -
 ########################################################################################
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_nested_post_creates_parent_and_children(db: None) -> None:
     created = exec_nested_post(
         "permission_set",
@@ -348,6 +349,7 @@ def test_exec_nested_post_creates_parent_and_children(db: None) -> None:
     assert created.permission_set.count() == 2
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_nested_post_without_children(db: None) -> None:
     created = exec_nested_post(
         "permission_set",
@@ -364,6 +366,7 @@ def test_exec_nested_post_without_children(db: None) -> None:
     assert created.permission_set.count() == 0
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_nested_update_replaces_children(content_type: ContentType) -> None:
     Permission.objects.create(
         codename="antiguo",
@@ -387,6 +390,7 @@ def test_exec_nested_update_replaces_children(content_type: ContentType) -> None
     assert [perm.codename for perm in updated.permission_set.all()] == ["reciente"]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_nested_update_keeps_children_when_absent(
     content_type: ContentType,
 ) -> None:
@@ -408,6 +412,7 @@ def test_exec_nested_update_keeps_children_when_absent(
     assert updated.permission_set.count() == 1
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_nested_update_requires_existing_parent(db: None) -> None:
     with pytest.raises(NotFoundError):
         exec_nested_update(

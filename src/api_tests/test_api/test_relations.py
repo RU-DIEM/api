@@ -14,7 +14,7 @@ from api_auth.enums import ApiUserTypes
 from api_auth.models import ApiUser, ApiUserGroups, ApiUserPermissions
 from api_tests.helpers import PatchedHttpResponse, assert_field_error, route
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
 
 ########################################################################################
 
@@ -45,6 +45,7 @@ def test_user_groups_relation_retrieve(
     ]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_groups_relation_replaces_on_put(
     admin_client: DMRClient,
     client_user: ApiUser,
@@ -62,6 +63,7 @@ def test_user_groups_relation_replaces_on_put(
     assert client_user.groups.count() == 1  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_groups_relation_merges_on_patch(
     admin_client: DMRClient,
     client_user: ApiUser,
@@ -76,6 +78,7 @@ def test_user_groups_relation_merges_on_patch(
     assert len(response.json()["groups"]) == 2
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_groups_relation_clears_with_an_empty_list(
     admin_client: DMRClient,
     client_user: ApiUser,
@@ -90,6 +93,7 @@ def test_user_groups_relation_clears_with_an_empty_list(
     assert client_user.groups.count() == 0  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_groups_relation_reports_unknown_groups(
     admin_client: DMRClient,
     client_user: ApiUser,
@@ -106,6 +110,7 @@ def test_user_groups_relation_reports_unknown_groups(
     )
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_groups_relation_reports_a_missing_user(
     admin_client: DMRClient, db: None
 ) -> None:
@@ -149,6 +154,7 @@ def test_user_permissions_relation_retrieve(
     assert len(payload["permissions"]) == 3
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_permissions_relation_replaces_on_put(
     admin_client: DMRClient,
     linked_user: ApiUser,
@@ -265,6 +271,7 @@ def test_groups_link_attach_is_idempotent(
     )
 
 
+@pytest.mark.django_db(transaction=True)
 def test_groups_link_attach_reports_a_missing_user(
     superuser_client: DMRClient,
     staff_group: Group,
@@ -279,6 +286,7 @@ def test_groups_link_attach_reports_a_missing_user(
     assert set(response.json()["field_errors"]) == {"path.id"}
 
 
+@pytest.mark.django_db(transaction=True)
 def test_groups_link_attach_reports_a_missing_group(
     superuser_client: DMRClient,
     client_user: ApiUser,

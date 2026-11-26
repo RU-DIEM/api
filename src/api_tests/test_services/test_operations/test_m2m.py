@@ -26,7 +26,7 @@ from api_tests.sync import run
 
 ########################################################################################
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
 
 ########################################################################################
 
@@ -155,6 +155,7 @@ def test_m2m_handler_is_a_noop_on_empty_add(
     assert sample_group.permissions.count() == 1  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_m2m_handler_scopes_integrity_errors(
     client_user: ApiUser,
     seeded_groups: dict[str, Group],
@@ -187,6 +188,7 @@ def test_m2m_handler_handles_several_relations(
 ########################################################################################
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_post_creates_row_with_relations(
     plain_group_qs: QuerySet,
     sample_permissions: list[Permission],
@@ -204,6 +206,7 @@ def test_exec_m2m_post_creates_row_with_relations(
     assert created.permissions.count() == len(sample_permissions)  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_post_normalizes_none_relations(plain_group_qs: QuerySet) -> None:
     created = exec_m2m_post(
         "permissions",
@@ -214,6 +217,7 @@ def test_exec_m2m_post_normalizes_none_relations(plain_group_qs: QuerySet) -> No
     assert created.permissions.count() == 0  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_post_validates_before_inserting(plain_group_qs: QuerySet) -> None:
     with pytest.raises(BadRequestError):
         exec_m2m_post(
@@ -225,6 +229,7 @@ def test_exec_m2m_post_validates_before_inserting(plain_group_qs: QuerySet) -> N
     assert not Group.objects.filter(name="nunca-creado").exists()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_post_routes_users_through_manager(
     user_qs: QuerySet,
     seeded_groups: dict[str, Group],
@@ -253,6 +258,7 @@ def test_exec_m2m_post_routes_users_through_manager(
 ########################################################################################
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_update_merges_relations(
     group_qs: QuerySet,
     sample_group: Group,
@@ -271,6 +277,7 @@ def test_exec_m2m_update_merges_relations(
     assert updated.permissions.count() == 2  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_update_overwrites_relations(
     group_qs: QuerySet,
     sample_group: Group,
@@ -291,6 +298,7 @@ def test_exec_m2m_update_overwrites_relations(
     ]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_update_writes_scalar_payload(
     group_qs: QuerySet,
     sample_group: Group,
@@ -306,6 +314,7 @@ def test_exec_m2m_update_writes_scalar_payload(
     assert updated.name == "renombrado-por-servicio"  # ty: ignore[unresolved-attribute]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_exec_m2m_update_requires_existing_row(group_qs: QuerySet) -> None:
     with pytest.raises(NotFoundError):
         exec_m2m_update(
@@ -320,6 +329,7 @@ def test_exec_m2m_update_requires_existing_row(group_qs: QuerySet) -> None:
 ########################################################################################
 
 
+@pytest.mark.django_db(transaction=True)
 def test_many_to_many_create_operation(
     group_qs: QuerySet,
     sample_permissions: dict[str, Group],
@@ -343,6 +353,7 @@ def test_many_to_many_create_operation(
     assert len(created.permissions) == len(sample_permissions)
 
 
+@pytest.mark.django_db(transaction=True)
 def test_many_to_many_update_operation_partial(
     group_qs: QuerySet,
     sample_group: Group,
@@ -370,6 +381,7 @@ def test_many_to_many_update_operation_partial(
     assert len(updated.permissions) == 1
 
 
+@pytest.mark.django_db(transaction=True)
 def test_many_to_many_update_operation_overwrites(
     group_qs: QuerySet,
     sample_group: Group,

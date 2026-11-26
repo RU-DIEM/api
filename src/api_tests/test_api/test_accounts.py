@@ -23,7 +23,7 @@ from api_tests.helpers import (
     route,
 )
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
 
 ########################################################################################
 
@@ -412,6 +412,7 @@ def test_max_unpaginated_guard_is_documented() -> None:
 ########################################################################################
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_create_accepts_groups_and_permissions(
     admin_client: DMRClient,
     seeded_groups: dict[str, Group],
@@ -442,6 +443,7 @@ def test_user_create_accepts_groups_and_permissions(
     assert len(payload["permissions"]) == 3
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_create_without_relations(
     admin_client: DMRClient,
     seeded_groups: dict[str, Group],
@@ -460,6 +462,7 @@ def test_user_create_without_relations(
     assert response.json()["groups"] == []
 
 
+@pytest.mark.django_db(transaction=True)
 def test_user_create_reports_unknown_relations(
     admin_client: DMRClient,
     seeded_groups: dict[str, Group],

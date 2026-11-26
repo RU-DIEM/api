@@ -22,7 +22,7 @@ from api_core.services.operations import (
 from api_exceptions.errors import NotFoundError
 from api_tests.sync import run
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
 
 ########################################################################################
 
@@ -170,6 +170,7 @@ def test_attach_is_idempotent(
     )
 
 
+@pytest.mark.django_db(transaction=True)
 def test_attach_reports_missing_parent(
     attach: FlatLinkAttachOperation,
     sample_group: Group,
@@ -185,6 +186,7 @@ def test_attach_reports_missing_parent(
     }
 
 
+@pytest.mark.django_db(transaction=True)
 def test_attach_reports_missing_related(
     attach: FlatLinkAttachOperation,
     client_user: ApiUser,

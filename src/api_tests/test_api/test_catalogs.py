@@ -19,7 +19,7 @@ from api_tests.helpers import (
     route,
 )
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = pytest.mark.django_db
 
 ########################################################################################
 
@@ -102,6 +102,7 @@ def test_group_list_all_omits_pagination(
 ########################################################################################
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_create(
     admin_client: DMRClient,
     sample_permissions: list[Permission],
@@ -123,6 +124,7 @@ def test_group_create(
     assert Group.objects.filter(name="grupo-nuevo").exists()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_create_without_permissions(admin_client: DMRClient, db: None) -> None:
     response: PatchedHttpResponse = admin_client.post(
         route("auth-group-list"),
@@ -133,6 +135,7 @@ def test_group_create_without_permissions(admin_client: DMRClient, db: None) -> 
     assert response.json()["permissions"] == []
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_create_rejects_duplicates(
     admin_client: DMRClient,
     sample_group: Group,
@@ -162,6 +165,7 @@ def test_group_create_rejects_an_empty_name(admin_client: DMRClient, db: None) -
     )
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_create_reports_unknown_permissions(
     admin_client: DMRClient,
     db: None,
@@ -205,6 +209,7 @@ def test_group_retrieve_reports_a_missing_row(
 ########################################################################################
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_update_overwrites_permissions_by_default(
     admin_client: DMRClient,
     sample_group: Group,
@@ -226,6 +231,7 @@ def test_group_update_overwrites_permissions_by_default(
     ]
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_update_can_opt_out_of_overwriting(
     admin_client: DMRClient,
     sample_group: Group,
@@ -245,6 +251,7 @@ def test_group_update_can_opt_out_of_overwriting(
     assert len(response.json()["permissions"]) == 2
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_patch_merges_permissions_by_default(
     admin_client: DMRClient,
     sample_group: Group,
@@ -261,6 +268,7 @@ def test_group_patch_merges_permissions_by_default(
     assert len(response.json()["permissions"]) == 2
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_patch_can_opt_into_overwriting(
     admin_client: DMRClient,
     sample_group: Group,
@@ -277,6 +285,7 @@ def test_group_patch_can_opt_into_overwriting(
     assert response.json()["permissions"] == []
 
 
+@pytest.mark.django_db(transaction=True)
 def test_group_patch_renames(admin_client: DMRClient, sample_group: Group) -> None:
     response: PatchedHttpResponse = admin_client.patch(
         route("auth-group-detail", id=sample_group.pk),
