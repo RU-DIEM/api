@@ -5,7 +5,6 @@ from typing import ClassVar, override
 from django.db.models import QuerySet
 from dmr import Body
 
-from api_core.controllers.mixins import ReadOnlyMixin
 from api_core.controllers.models import (
     ModelController,
     ModelReadOnlyListController,
@@ -24,8 +23,11 @@ from rudi_auth.models import IdentificadorUser, RudiUser
 from rudi_auth.schemas.identificador import (
     IdentificadorUserFilterQuery,
     IdentificadorUserGet,
+    MiIdentificadorPost,
 )
 from rudi_auth.schemas.user import RudiUserGet, RudiUserPatch, UserPath
+from rudi_auth.services.identificador import registrar_identificador
+from rudi_core.services import ejecutar
 
 ########################################################################################
 
@@ -83,7 +85,6 @@ class MeDetailController(
 
 
 class MeIdentificadoresController(
-    ReadOnlyMixin,
     SelfScopedMixin,
     ModelReadOnlyListController[
         CustomPydanticFastSerializer,
@@ -94,4 +95,22 @@ class MeIdentificadoresController(
         Paginated[IdentificadorUserGet],
     ],
 ):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {
+        HTTPMethod.GET: (),
+        HTTPMethod.POST: (),
+    }
+
     self_field: ClassVar[str] = "user__user"
+
+    async def post(
+        self, parsed_body: Body[MiIdentificadorPost]
+    ) -> IdentificadorUserGet:
+        identificador: IdentificadorUser = await ejecutar(
+            registrar_identificador,
+            cuenta=self.request.user,
+            qs=self.qs,
+            tipo_id=parsed_body.tipo,
+            valor=parsed_body.valor,
+        )
+
+        return self.mapper(identificador, self.schema)

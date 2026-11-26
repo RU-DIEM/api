@@ -56,6 +56,11 @@ class IdentificadorUserPost(IdentificadorUserWrite):
     tipo: RelatedId
 
 
+class MiIdentificadorPost(DTO):
+    tipo: RelatedId
+    valor: IdentificadorValor
+
+
 ########################################################################################
 
 IdentificadorUserPut = build_put_schema(IdentificadorUserWrite)
