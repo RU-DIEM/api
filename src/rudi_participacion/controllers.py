@@ -58,12 +58,14 @@ from rudi_participacion.models import (
 from rudi_participacion.schemas import (
     AsignacionAccionPost,
     AsignacionCierrePost,
+    AsignacionFinalizarPost,
     AsignacionMentorFilterQuery,
     AsignacionMentorGet,
     AsignacionMentorPatch,
     AsignacionMentorPost,
     AsignacionMentorPut,
     DecidirFasePost,
+    EditarEquipoPost,
     EntregaFilterQuery,
     EntregaGet,
     EquipoAccionPost,
@@ -118,6 +120,7 @@ from rudi_participacion.services import (
     cerrar_inscripcion,
     crear_equipo,
     decidir_fase,
+    editar_equipo,
     inscribir,
     marcar_no_aplica,
     mover_fase,
@@ -180,6 +183,24 @@ class InscripcionListController(
         )
 
         return self.mapper(inscripcion, self.schema)
+
+
+class MisInscripcionesController(
+    SelfScopedMixin,
+    ModelReadOnlyListController[
+        CustomPydanticFastSerializer,
+        Inscripcion,
+        InscripcionFilterSet,
+        InscripcionFilterQuery,
+        InscripcionGet,
+        Paginated[InscripcionGet],
+    ],
+):
+    namespace = "mis"
+
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {HTTPMethod.GET: ()}
+
+    self_field: ClassVar[str] = "user__user"
 
 
 class InscribirmeController(
@@ -290,6 +311,24 @@ class ParticipacionListController(
     ],
 ):
     create_operation: ClassVar[type[CreateOperation]] = ParticipacionCreateOperation
+
+
+class MisParticipacionesController(
+    SelfScopedMixin,
+    ModelReadOnlyListController[
+        CustomPydanticFastSerializer,
+        Participacion,
+        ParticipacionFilterSet,
+        ParticipacionFilterQuery,
+        ParticipacionGet,
+        Paginated[ParticipacionGet],
+    ],
+):
+    namespace = "mis"
+
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = {HTTPMethod.GET: ()}
+
+    self_field: ClassVar[str] = "user__user"
 
 
 class ValidarParticipacionController(
@@ -501,6 +540,24 @@ class RegenerarCodigoController(
             regenerar_codigo,
             cuenta=self.request.user,
             equipo_id=parsed_body.equipo_id,
+            qs=self.qs,
+        )
+
+        return self.mapper(equipo, self.schema)
+
+
+class EditarEquipoController(
+    ModelController[CustomPydanticFastSerializer, Equipo, EquipoCodigoGet],
+):
+    permissions: ClassVar[dict[HTTPMethod, Sequence[str]]] = OPEN_PERMISSIONS
+
+    @modify(status_code=HTTPStatus.OK)
+    async def post(self, parsed_body: Body[EditarEquipoPost]) -> EquipoCodigoGet:
+        equipo: Equipo = await ejecutar(
+            editar_equipo,
+            cuenta=self.request.user,
+            equipo_id=parsed_body.equipo_id,
+            nombre=parsed_body.nombre,
             qs=self.qs,
         )
 
@@ -933,9 +990,18 @@ class FinalizarMentoriaController(AsignacionAccionController):
     @modify(status_code=HTTPStatus.OK)
     async def post(
         self,
-        parsed_body: Body[AsignacionAccionPost],
+        parsed_body: Body[AsignacionFinalizarPost],
     ) -> AsignacionMentorGet:
-        return await self.responder(parsed_body, "finalizada")
+        cierre: dict[str, str] = {
+            campo: valor
+            for campo, valor in (
+                ("enlace_evidencia", parsed_body.enlace_evidencia),
+                ("observaciones", parsed_body.observaciones),
+            )
+            if valor is not None
+        }
+
+        return await self.responder(parsed_body, "finalizada", **cierre)
 
 
 class DeclinarMentoriaController(AsignacionAccionController):
@@ -977,6 +1043,7 @@ __all__ = (
     "CancelarMentoriaController",
     "ConfirmarInscripcionController",
     "DeclinarMentoriaController",
+    "EditarEquipoController",
     "EquipoCodigoDetailController",
     "EquipoDetailController",
     "EquipoListAllController",
@@ -988,6 +1055,8 @@ __all__ = (
     "InscripcionDetailController",
     "InscripcionListController",
     "MisEquiposController",
+    "MisInscripcionesController",
+    "MisParticipacionesController",
     "ParticipacionDetailController",
     "ParticipacionListController",
     "RechazarInscripcionController",

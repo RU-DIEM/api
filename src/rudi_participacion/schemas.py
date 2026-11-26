@@ -324,6 +324,10 @@ class MiembroAccionPost(EquipoAccionPost):
     user_id: UUID
 
 
+class EditarEquipoPost(EquipoAccionPost):
+    nombre: Annotated[str, SinNul, StringConstraints(max_length=120, min_length=2)]
+
+
 class EquipoFaseAccionPost(DTO):
     equipo_fase_id: UUID
 
@@ -433,6 +437,11 @@ class AsignacionMentorPost(AsignacionMentorWrite):
 
 class AsignacionAccionPost(DTO):
     asignacion_id: UUID
+
+
+class AsignacionFinalizarPost(AsignacionAccionPost):
+    observaciones: Observaciones | None = None
+    enlace_evidencia: EnlaceUrl | None = None
 
 
 class AsignacionCierrePost(AsignacionAccionPost):

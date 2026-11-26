@@ -344,6 +344,21 @@ def transferir_liderazgo(
 
 
 @atomic
+def editar_equipo(
+    *,
+    cuenta: ApiUser,
+    equipo_id: UUID,
+    nombre: str,
+    qs: QuerySet,
+) -> Equipo:
+    gestionar_equipo(cuenta, equipo_id)
+
+    Equipo.objects.filter(pk=equipo_id).update(nombre=nombre)
+
+    return qs.get(pk=equipo_id)
+
+
+@atomic
 def regenerar_codigo(*, cuenta: ApiUser, equipo_id: UUID, qs: QuerySet) -> Equipo:
     gestionar_equipo(cuenta, equipo_id)
 
