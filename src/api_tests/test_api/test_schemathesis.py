@@ -62,7 +62,7 @@ def live_server_static_url() -> Generator[None]:
 @schema.parametrize()
 @ht.settings(
     deadline=None,
-    max_examples=20,
+    max_examples=min(20, ht.settings().max_examples),
     suppress_health_check=(
         ht.HealthCheck.function_scoped_fixture,
         ht.HealthCheck.too_slow,
